@@ -1,74 +1,121 @@
 import json
+import math
 import re
+import uuid
+from collections import defaultdict
+from functools import partial
 from typing import List, Optional
 from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import crud
 from api import deps
+from models.crop import Crop
+from models.threat_model import ThreatModel
 from schemas.threat_model import (
     ThreatModelCreate, ThreatModelUpdate, ThreatModelDB, ThreatModelDefinition,
-    BioParams, FuzzyRule,
+    BioParams, FuzzyRule, RiskLevel,
 )
 
 router = APIRouter()
 
-_RISK_SCORE_MAP = {
-    "critical": 100, "high": 80, "moderate": 40, "medium": 40, "low": 10,
+# "medium" scores the same as "moderate" in the risk engine (utils/fuzzy_risk.py), so an
+# Excel row saying "Medium" is imported as moderate instead of being refused.
+_RISK_LEVEL_SYNONYMS = {"medium": RiskLevel.moderate.value}
+
+# The import file's columns, in order (as in data/db_crops_PDM.xlsx).
+EXCEL_COLUMNS = (
+    "Crop", "Pest / Pathogen", "Humidity (%)", "Temperature (°C)",
+    "Min. Rainfall (mm)", "Risk Level", "Basis",
+)
+_FIELDS = ("crop", "pest", "humidity", "temp", "rainfall", "risk", "type")
+_COLUMN_OF = dict(zip(_FIELDS, EXCEL_COLUMNS))
+_COLUMN_OF_RULE_FIELD = {
+    "hum_lo": _COLUMN_OF["humidity"], "hum_hi": _COLUMN_OF["humidity"],
+    "temp_lo": _COLUMN_OF["temp"], "temp_hi": _COLUMN_OF["temp"],
+    "rain_min": _COLUMN_OF["rainfall"], "risk_level": _COLUMN_OF["risk"],
+    "type": _COLUMN_OF["type"],
 }
+_MAX_CROP_NAME = Crop.__table__.c.name.type.length                    # 100
+_MAX_PEST_NAME = ThreatModel.__table__.c.scientific_name.type.length  # 50
+_MAX_ERRORS_SHOWN = 100
 
 
 # ─── helpers shared with import logic ────────────────────────────────────────
 
-def _parse_humidity(raw: str) -> tuple[float, float]:
-    h = str(raw).strip().replace("%", "").replace(" ", "")
+def _cell_text(raw) -> str:
+    """The cell as trimmed text; an empty cell (NaN to pandas) is ""."""
+    if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+        return ""
+    return str(raw).strip()
+
+
+def _unreadable(raw, example: str) -> ValueError:
+    return ValueError(f"Can't read '{_cell_text(raw)}'. Use for example {example}.")
+
+
+def _number(text: str, raw, example: str) -> float:
+    """`text` (a part of the cell `raw`) as a finite number, else ValueError naming the cell."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise _unreadable(raw, example) from None
+    if not math.isfinite(value):
+        raise _unreadable(raw, example)
+    return value
+
+
+_HUMIDITY_EXAMPLE = "50-80%, >80%, <60%, 75% or whatever"
+_TEMP_EXAMPLE = "15<=T<25, T>35, <15, 20 or whatever"
+
+
+def _parse_humidity(raw) -> tuple[float, float]:
+    """'50-80%', '>80%', '<=60 %', '75', blank or 'whatever' (any humidity). Raises ValueError."""
+    h = _cell_text(raw).replace("%", "").replace(" ", "")
     if not h or h.lower() == "whatever":
         return (0.0, 100.0)
+    num = partial(_number, raw=raw, example=_HUMIDITY_EXAMPLE)
     if h.startswith(">="):
-        return (float(h[2:]), 100.0)
+        return (num(h[2:]), 100.0)
     if h.startswith(">"):
-        return (float(h[1:]), 100.0)
+        return (num(h[1:]), 100.0)
     if h.startswith("<="):
-        return (0.0, float(h[2:]))
+        return (0.0, num(h[2:]))
     if h.startswith("<"):
-        return (0.0, float(h[1:]))
+        return (0.0, num(h[1:]))
     if "-" in h:
         parts = h.split("-")
-        if len(parts) == 2:
-            try:
-                return (float(parts[0]), float(parts[1]))
-            except ValueError:
-                pass
-    try:
-        return (float(h), float(h))
-    except ValueError:
-        return (0.0, 100.0)
+        if len(parts) != 2:
+            raise _unreadable(raw, _HUMIDITY_EXAMPLE)
+        return (num(parts[0]), num(parts[1]))
+    return (num(h), num(h))
 
 
-def _parse_temp(raw: str) -> tuple[float, float]:
-    raw_clean = str(raw).strip().replace(" ", "")
+def _parse_temp(raw) -> tuple[float, float]:
+    """'15<=T<25', 'T>35', '<15', '20', blank or 'whatever' (any temperature). Raises ValueError."""
+    raw_clean = _cell_text(raw).replace(" ", "")
     if not raw_clean or raw_clean.lower() == "whatever":
         return (-999.0, 999.0)
+    num = partial(_number, raw=raw, example=_TEMP_EXAMPLE)
     t = raw_clean.upper()
     m = re.match(r"^([-\d.]+)\s*[<>]=?\s*T\s*[<>]=?\s*([-\d.]+)$", t, re.IGNORECASE)
     if m:
-        return (float(m.group(1)), float(m.group(2)))
+        return (num(m.group(1)), num(m.group(2)))
     t2 = t.replace("T", "").strip()
     if t2.startswith(">="):
-        return (float(t2[2:]), 999.0)
+        return (num(t2[2:]), 999.0)
     if t2.startswith(">"):
-        return (float(t2[1:]), 999.0)
+        return (num(t2[1:]), 999.0)
     if t2.startswith("<="):
-        return (-999.0, float(t2[2:]))
+        return (-999.0, num(t2[2:]))
     if t2.startswith("<"):
-        return (-999.0, float(t2[1:]))
-    try:
-        return (float(t2), float(t2))
-    except ValueError:
-        return (-999.0, 999.0)
+        return (-999.0, num(t2[1:]))
+    return (num(t2), num(t2))
 
 
 def _parse_rainfall(raw: str) -> float:
@@ -80,6 +127,16 @@ def _parse_rainfall(raw: str) -> float:
         return max(0.0, float(r))
     except ValueError:
         return 0.0
+
+
+def _parse_risk(raw) -> str:
+    text = _cell_text(raw).lower()
+    if not text:
+        raise ValueError("Empty. Use low, moderate (or medium), high or critical.")
+    text = _RISK_LEVEL_SYNONYMS.get(text, text)
+    if text not in {level.value for level in RiskLevel}:
+        raise ValueError(f"'{_cell_text(raw)}' isn't a risk level. Use low, moderate (or medium), high or critical.")
+    return text
 
 
 # ─── CRUD endpoints ───────────────────────────────────────────────────────────
@@ -130,6 +187,78 @@ def delete_threat_model(
 
 # ─── bulk import from Excel ───────────────────────────────────────────────────
 
+def _import_refused(message: str, errors: Optional[list] = None) -> HTTPException:
+    """422 for a file that can't be imported; `errors` lists {row, column, message} per problem."""
+    return HTTPException(status_code=422, detail={"message": message, "errors": errors or []})
+
+
+def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
+    """
+    Reads every row. Returns ({(crop, pest): [rule, ...]}, errors); each error is
+    {"row": Excel row number, "column": column name or None, "message": text}.
+    """
+    cp_rules: dict[tuple, list] = defaultdict(list)
+    errors: list[dict] = []
+
+    for index, row in df.iterrows():
+        row_number = int(index) + 2  # row 1 holds the headers
+        row_errors: list[dict] = []
+
+        def problem(field: Optional[str], message: str):
+            row_errors.append({
+                "row": row_number,
+                "column": _COLUMN_OF.get(field) or _COLUMN_OF_RULE_FIELD.get(field),
+                "message": message,
+            })
+
+        crop_name = _cell_text(row["crop"])
+        if not crop_name:
+            problem("crop", "Empty. Give the crop's name, e.g. Apple.")
+        elif len(crop_name) > _MAX_CROP_NAME:
+            problem("crop", f"Use at most {_MAX_CROP_NAME} characters (now {len(crop_name)}).")
+
+        pest_key = _cell_text(row["pest"]).split(",")[0].strip()
+        if not pest_key:
+            problem("pest", "Empty. Give the pest's scientific name, e.g. 'Venturia inaequalis, Apple scab'.")
+
+        rule: dict = {}
+        try:
+            rule["hum_lo"], rule["hum_hi"] = _parse_humidity(row["humidity"])
+            if not (0 <= rule["hum_lo"] <= 100 and 0 <= rule["hum_hi"] <= 100):
+                problem("humidity", f"'{_cell_text(row['humidity'])}': humidity must be between 0 and 100%.")
+            elif rule["hum_lo"] > rule["hum_hi"]:
+                problem("humidity", f"'{_cell_text(row['humidity'])}': the range must go from low to high.")
+        except ValueError as e:
+            problem("humidity", str(e))
+        try:
+            rule["temp_lo"], rule["temp_hi"] = _parse_temp(row["temp"])
+            if rule["temp_lo"] > rule["temp_hi"]:
+                problem("temp", f"'{_cell_text(row['temp'])}': the range must go from low to high.")
+        except ValueError as e:
+            problem("temp", str(e))
+        rule["rain_min"] = _parse_rainfall(str(row["rainfall"]))
+        try:
+            rule["risk_level"] = _parse_risk(row["risk"])
+        except ValueError as e:
+            problem("risk", str(e))
+        rule["type"] = _cell_text(row["type"]) or None
+
+        if not row_errors:
+            try:
+                FuzzyRule(**rule)
+            except ValidationError as e:
+                for err in e.errors():
+                    field = err["loc"][0] if err["loc"] else None
+                    problem(field, err["msg"].removeprefix("Value error, "))
+
+        if row_errors:
+            errors.extend(row_errors)
+        else:
+            cp_rules[(crop_name, pest_key)].append(rule)
+
+    return cp_rules, errors
+
+
 @router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
 def import_from_excel(
     file: UploadFile = File(...),
@@ -140,62 +269,83 @@ def import_from_excel(
     Creates Crop records (if not present) and ThreatModel records grouped by
     (crop, pest). Existing crops are matched by name; existing threat models
     matched by (scientific_name, crop_id) are skipped.
+
+    All or nothing: every row is checked first. If any row has a problem the answer is
+    422 with {"message", "errors": [{"row", "column", "message"}]} and nothing is saved;
+    otherwise everything is saved in one transaction.
     """
     try:
         df = pd.read_excel(file.file)
     except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Cannot read Excel: {e}")
+        raise _import_refused(f"The file can't be read as an Excel (.xlsx) workbook: {e}")
 
-    df.columns = ["crop", "pest", "humidity", "temp", "rainfall", "risk", "type"]
-    df = df.dropna(subset=["crop"])
+    # Columns with no header and no values are stray formatting, not data.
+    df = df.loc[:, [not (str(c).startswith("Unnamed:") and df[c].isna().all()) for c in df.columns]]
+    if len(df.columns) != len(EXCEL_COLUMNS):
+        raise _import_refused(
+            f"The file needs {len(EXCEL_COLUMNS)} columns ({', '.join(EXCEL_COLUMNS)}); "
+            f"this one has {len(df.columns)}."
+        )
 
-    from collections import defaultdict
-    cp_rules: dict[tuple, list] = defaultdict(list)
-    for _, row in df.iterrows():
-        pest_str = str(row["pest"]).strip()
-        pest_key = pest_str.split(",")[0].strip()
-        risk_str = str(row["risk"]).strip().lower()
-        hum_lo, hum_hi   = _parse_humidity(str(row["humidity"]))
-        temp_lo, temp_hi = _parse_temp(str(row["temp"]))
-        rain_min         = _parse_rainfall(str(row["rainfall"]))
-        cp_rules[(str(row["crop"]).strip(), pest_key)].append({
-            "hum_lo": hum_lo, "hum_hi": hum_hi,
-            "temp_lo": temp_lo, "temp_hi": temp_hi,
-            "rain_min": rain_min,
-            "risk_level": risk_str,
-            "type": str(row["type"]).strip() if not pd.isna(row["type"]) else None,
-        })
+    df.columns = list(_FIELDS)
+    # Empty rows are skipped; a row with only some cells filled in is checked like any other.
+    df = df.loc[[any(_cell_text(v) for v in r) for r in df.itertuples(index=False)]]
+    if df.empty:
+        raise _import_refused("The file has no rows to import.")
+
+    cp_rules, errors = _rules_from_rows(df)
+    if errors:
+        problems = f"{len(errors)} problem{'s' if len(errors) != 1 else ''}"
+        shown = "" if len(errors) <= _MAX_ERRORS_SHOWN else f" The first {_MAX_ERRORS_SHOWN} are listed."
+        raise _import_refused(
+            f"Nothing was imported: the file has {problems}. Fix them and import it again.{shown}",
+            errors[:_MAX_ERRORS_SHOWN],
+        )
 
     created_crops = 0
     created_tms   = 0
+    crops_by_name = {c.name: c for c in db.query(Crop).all()}
+    existing_models = {(crop_id, name) for crop_id, name in
+                       db.query(ThreatModel.crop_id, ThreatModel.scientific_name).all()}
 
-    for (crop_name, pest_key), rules in cp_rules.items():
-        # find or create crop
-        all_crops = crud.crop.get_multi(db=db, limit=10000)
-        crop_obj  = next((c for c in all_crops if c.name == crop_name), None)
-        if not crop_obj:
-            from schemas.crop import CropCreate
-            crop_obj = crud.crop.create(db=db, obj_in=CropCreate(name=crop_name))
-            created_crops += 1
+    try:
+        for (crop_name, pest_key), rules in cp_rules.items():
+            # find or create crop
+            crop_obj = crops_by_name.get(crop_name)
+            if not crop_obj:
+                crop_obj = Crop(id=uuid.uuid4(), name=crop_name)
+                db.add(crop_obj)
+                crops_by_name[crop_name] = crop_obj
+                created_crops += 1
 
-        # skip if threat model already exists
-        existing = [
-            tm for tm in crud.threat_model.get_by_crop(db=db, crop_id=crop_obj.id)
-            if tm.scientific_name == pest_key
-        ]
-        if existing:
-            continue
+            # skip if threat model already exists
+            name = pest_key[:_MAX_PEST_NAME]
+            if (crop_obj.id, name) in existing_models:
+                continue
 
-        fuzzy_rules = [FuzzyRule(**r) for r in rules]
-        definition  = ThreatModelDefinition(bio_params=BioParams(), fuzzy_rules=fuzzy_rules)
-        tm_in       = ThreatModelCreate(
-            scientific_name=pest_key[:50],
-            common_name=pest_key[:50],
-            definition=definition,
-            crop_id=crop_obj.id,
+            definition = ThreatModelDefinition(
+                bio_params=BioParams(), fuzzy_rules=[FuzzyRule(**r) for r in rules]
+            )
+            tm_in = ThreatModelCreate(
+                scientific_name=name,
+                common_name=name,
+                definition=definition,
+                crop_id=crop_obj.id,
+            )
+            db.add(ThreatModel(
+                **tm_in.model_dump(exclude={"definition"}),
+                definition=definition.model_dump(mode="json"),
+            ))
+            existing_models.add((crop_obj.id, name))
+            created_tms += 1
+
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="A database error occurred while importing; nothing was imported. Please try again.",
         )
-        crud.threat_model.create(db=db, obj_in=tm_in)
-        created_tms += 1
 
     return {"created_crops": created_crops, "created_threat_models": created_tms}
 

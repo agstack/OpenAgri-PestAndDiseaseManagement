@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import crud
@@ -9,6 +10,20 @@ from pydantic import UUID4
 from http import HTTPStatus
 
 router = APIRouter()
+
+
+def _save_failed(error: SQLAlchemyError) -> HTTPException:
+    """The HTTP error for a failed save; the crud layer has already rolled back, so nothing was stored."""
+    if isinstance(error, (DataError, IntegrityError)):
+        return HTTPException(
+            status_code=422,
+            detail="The database refused one of the values; nothing was saved.",
+        )
+    return HTTPException(
+        status_code=500,
+        detail="A database error occurred; nothing was saved. Please try again.",
+    )
+
 
 @router.get("/", response_model=ListDisease, dependencies=[Depends(deps.get_jwt)])
 def get_all_diseases(
@@ -28,34 +43,24 @@ def create_disease(
         db: Session = Depends(deps.get_db)
 ) -> DiseaseDB:
     """
-    Create a new disease
+    Create a new disease with its GDD points, all in one transaction.
+
+    GDD points: start and end between 0 and 100,000, end greater than start (checked by the schema).
     """
 
-    # Check whether start and end are properly assigned
-    for gdd_point in input_obj.gdd_points:
-        if gdd_point.end < gdd_point.start:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, gdd intervals for growth period must start with lower value "
-                       "and end with higher one: {}".format(gdd_point)
-            )
-
-        if gdd_point.start < 0 or gdd_point.end < 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, negative values for GDD are not allowed"
-            )
-
-    disease_db = crud.disease.create_with_gdd_points(
-        db=db,
-        disease_schema=CreateDisease(
-            name=input_obj.name,
-            eppo_code=input_obj.eppo_code,
-            base_gdd=input_obj.base_gdd,
-            description=input_obj.description
-        ),
-        gdd_points=input_obj.gdd_points
-    )
+    try:
+        disease_db = crud.disease.create_with_gdd_points(
+            db=db,
+            disease_schema=CreateDisease(
+                name=input_obj.name,
+                eppo_code=input_obj.eppo_code,
+                base_gdd=input_obj.base_gdd,
+                description=input_obj.description
+            ),
+            gdd_points=input_obj.gdd_points
+        )
+    except SQLAlchemyError as e:
+        raise _save_failed(e)
 
     return disease_db
 
@@ -122,6 +127,9 @@ def patch_disease(
 
     disease_unpacked = disease_model.model_dump(exclude_unset=True)
 
-    _ = crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
+    try:
+        crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
+    except SQLAlchemyError as e:
+        raise _save_failed(e)
 
     return
