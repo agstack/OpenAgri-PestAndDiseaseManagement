@@ -123,6 +123,39 @@ class TestCreate:
             )
         assert stored(make_session) == (0, 0)
 
+    @pytest.mark.parametrize("change", [
+        {"name": ""},
+        {"name": "   "},
+        {"description": " "},
+        {"gdd_points": [{"start": 0, "end": 250, "descriptor": "  "}]},
+        {"gdd_points": [{"start": 0, "end": 250, "descriptor": ""}]},
+    ])
+    def test_empty_text_is_refused(self, client, make_session, change):
+        assert client.post("/", json=pest(**change)).status_code == 422
+        assert stored(make_session) == (0, 0)
+
+    @pytest.mark.parametrize("code", ["", "VENT", "VENTINA", "ventin", "VENT-N", "VENT N", None])
+    def test_eppo_code_must_be_5_or_6_capitals_or_digits(self, client, make_session, code):
+        r = client.post("/", json=pest(eppo_code=code))
+        assert r.status_code == 422, r.text
+        assert stored(make_session) == (0, 0)
+
+    @pytest.mark.parametrize("code", ["VENTIN", "CARPP", "1ABCDE"])
+    def test_eppo_codes_are_accepted(self, client, code):
+        assert client.post("/", json=pest(eppo_code=code)).status_code == 200
+
+    def test_text_is_saved_trimmed(self, client, make_session):
+        r = client.post("/", json=pest(name="  Codling moth ", eppo_code=" CARPPO ", description=" Cydia pomonella  ",
+                                       gdd_points=[{"start": 0, "end": 250, "descriptor": " First flight "}]))
+        assert r.status_code == 200, r.text
+        with make_session() as s:
+            saved = s.query(Disease).one()
+            assert (saved.name, saved.eppo_code, saved.description) == ("Codling moth", "CARPPO", "Cydia pomonella")
+            assert saved.gdd_points[0].descriptor == "First flight"
+
+    def test_description_may_be_null(self, client):
+        assert client.post("/", json=pest(description=None)).status_code == 200
+
     def test_database_error_is_an_http_error_not_a_half_save(self, client, db, make_session):
         with patch.object(db, "commit", side_effect=OperationalError("INSERT", {}, Exception("down"))):
             r = client.post("/", json=pest())
@@ -158,6 +191,12 @@ class TestUpdate:
         {"gdd_points": None},
         {"name": None},
         {"base_gdd": 45},
+        {"name": "  "},
+        {"description": ""},
+        {"eppo_code": "  "},
+        {"eppo_code": "apple"},
+        {"eppo_code": "VENTINAA"},
+        {"gdd_points": [{"start": 0, "end": 900, "descriptor": " "}]},
     ])
     def test_bad_update_is_refused_and_changes_nothing(self, client, make_session, change):
         pest_id = add_pest(client)
@@ -167,6 +206,28 @@ class TestUpdate:
             saved = s.get(Disease, uuid.UUID(pest_id))
             assert saved.name == "Codling moth"
             assert [(p.start, p.end) for p in saved.gdd_points] == [(0, 250), (250, 500)]
+
+    def test_changed_eppo_code_is_saved_trimmed(self, client, make_session):
+        pest_id = add_pest(client)
+        assert client.patch(f"/{pest_id}/", json={"eppo_code": " VENTIN "}).status_code == 204
+        with make_session() as s:
+            assert s.get(Disease, uuid.UUID(pest_id)).eppo_code == "VENTIN"
+
+    @pytest.mark.parametrize("sent", ["Apple scab code", " Apple scab code "])
+    def test_pest_saved_earlier_with_another_code_can_still_be_edited(self, client, db, make_session, sent):
+        # As in the dashboard: an unchanged code isn't checked, a changed one is.
+        db.add(Disease(name="Scab", eppo_code="Apple scab code", base_gdd=5, description=None))
+        db.commit()
+        pest_id = str(db.query(Disease).one().id)
+
+        r = client.patch(f"/{pest_id}/", json={"name": "Apple scab", "eppo_code": sent})
+        assert r.status_code == 204, r.text
+        refused = client.patch(f"/{pest_id}/", json={"eppo_code": "Pear scab code"})
+        assert refused.status_code == 422
+        assert "isn't an EPPO code" in refused.json()["detail"]
+        with make_session() as s:
+            saved = s.get(Disease, uuid.UUID(pest_id))
+            assert (saved.name, saved.eppo_code) == ("Apple scab", "Apple scab code")
 
     def test_failed_commit_is_not_reported_as_saved(self, client, db, make_session):
         pest_id = add_pest(client)

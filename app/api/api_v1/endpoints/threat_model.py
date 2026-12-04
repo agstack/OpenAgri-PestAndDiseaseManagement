@@ -10,7 +10,7 @@ from uuid import UUID
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import ValidationError
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import crud
@@ -141,6 +141,19 @@ def _parse_risk(raw) -> str:
 
 # ─── CRUD endpoints ───────────────────────────────────────────────────────────
 
+def _save_failed(error: SQLAlchemyError, what: str = "saved") -> HTTPException:
+    """The HTTP error for a failed save; the crud layer has already rolled back, so nothing was changed."""
+    if isinstance(error, (DataError, IntegrityError)):
+        return HTTPException(
+            status_code=422,
+            detail=f"The database refused one of the values; nothing was {what}.",
+        )
+    return HTTPException(
+        status_code=500,
+        detail=f"A database error occurred; nothing was {what}. Please try again.",
+    )
+
+
 @router.get("/", response_model=List[ThreatModelDB], dependencies=[Depends(deps.get_jwt)])
 def list_threat_models(
     crop_id: Optional[UUID] = None,
@@ -159,7 +172,10 @@ def create_threat_model(
     crop = crud.crop.get(db=db, id=tm_in.crop_id)
     if not crop:
         raise HTTPException(status_code=404, detail="Crop not found")
-    return crud.threat_model.create(db=db, obj_in=tm_in)
+    try:
+        return crud.threat_model.create(db=db, obj_in=tm_in)
+    except SQLAlchemyError as e:
+        raise _save_failed(e)
 
 
 @router.patch("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
@@ -168,10 +184,19 @@ def update_threat_model(
     tm_in: ThreatModelUpdate,
     db: Session = Depends(deps.get_db),
 ):
+    """
+    Changes the fields sent; a definition sent replaces the stored one. Names, crop and definition
+    can be left out but not set to null. Moving the model to another crop needs that crop to exist (404).
+    """
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
         raise HTTPException(status_code=404, detail="ThreatModel not found")
-    return crud.threat_model.update(db=db, db_obj=obj, obj_in=tm_in)
+    if tm_in.crop_id is not None and tm_in.crop_id != obj.crop_id and not crud.crop.get(db=db, id=tm_in.crop_id):
+        raise HTTPException(status_code=404, detail="Crop not found")
+    try:
+        return crud.threat_model.update(db=db, db_obj=obj, obj_in=tm_in)
+    except SQLAlchemyError as e:
+        raise _save_failed(e)
 
 
 @router.delete("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
@@ -182,7 +207,10 @@ def delete_threat_model(
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
         raise HTTPException(status_code=404, detail="ThreatModel not found")
-    return crud.threat_model.remove(db=db, id=tm_id)
+    try:
+        return crud.threat_model.remove(db=db, id=tm_id)
+    except SQLAlchemyError as e:
+        raise _save_failed(e, "deleted")
 
 
 # ─── bulk import from Excel ───────────────────────────────────────────────────
@@ -408,13 +436,20 @@ def import_from_json(
 
             new_def = dict(match.definition)
             new_def["bio_params"] = {**(new_def.get("bio_params") or {}), **bio}
-            if label and not match.label:
-                crud.threat_model.update(
-                    db=db, db_obj=match,
-                    obj_in={"definition": new_def, "label": label[:50], "common_name": label[:50]},
+            try:
+                if label and not match.label:
+                    crud.threat_model.update(
+                        db=db, db_obj=match,
+                        obj_in={"definition": new_def, "label": label[:50], "common_name": label[:50]},
+                    )
+                else:
+                    crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
+            except SQLAlchemyError:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"A database error occurred while merging; {updated} risk model"
+                           f"{'s were' if updated != 1 else ' was'} updated before it. Please try again.",
                 )
-            else:
-                crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
             updated += 1
 
     return {"updated_threat_models": updated}

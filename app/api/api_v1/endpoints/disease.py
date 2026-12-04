@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 import crud
 from api import deps
 from schemas import ListDisease, InputDisease, DiseaseDB, Message, CreateDisease, UpdateDiseaseModel
+from schemas.disease import eppo_code_problem
 from pydantic import UUID4
 
 from http import HTTPStatus
@@ -45,7 +46,9 @@ def create_disease(
     """
     Create a new disease with its GDD points, all in one transaction.
 
-    GDD points: start and end between 0 and 100,000, end greater than start (checked by the schema).
+    Name, description and each GDD point's descriptor are trimmed and can't be empty; the EPPO code is
+    5 or 6 capital letters or digits. GDD points: start and end between 0 and 100,000, end greater than
+    start (checked by the schema).
     """
 
     try:
@@ -115,6 +118,9 @@ def patch_disease(
 ):
     """
     Patch an existing disease by passing values that should be updated
+
+    The same checks as on create. A changed EPPO code must be 5 or 6 capital letters or digits; an
+    unchanged one is kept as it is, so pests saved before this check can still be edited.
     """
 
     disease_db = crud.disease.get(db=db, id=disease_id)
@@ -126,6 +132,12 @@ def patch_disease(
         )
 
     disease_unpacked = disease_model.model_dump(exclude_unset=True)
+
+    new_eppo_code = disease_unpacked.get("eppo_code")
+    if new_eppo_code is not None and new_eppo_code != (disease_db.eppo_code or "").strip():
+        problem = eppo_code_problem(new_eppo_code)
+        if problem:
+            raise HTTPException(status_code=422, detail=problem)
 
     try:
         crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
