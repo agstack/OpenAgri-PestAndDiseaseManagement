@@ -74,7 +74,7 @@ def calculate_gdd_fc(
         access_token=access_token,
         start_date=from_date,
         end_date=to_date,
-        variables=["temperature_2m_max"]
+        variables=["temperature_2m_max", "temperature_2m_min"]
     )
 
     # Fetch the disease models from the DB

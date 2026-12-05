@@ -1,5 +1,5 @@
 import datetime
-from typing import List
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,31 @@ from utils import context
 from .custom_logger import get_logger
 
 logger = get_logger(api_path_name=__name__)
+
+
+NO_DESCRIPTOR = "No defined descriptor for this amount of gdd"
+
+
+def daily_degree_days(values: dict, base: float) -> Optional[float]:
+    """
+    One day's growing degree days, by the simple average method (scripts/gdd.md): the average of the
+    day's highest and lowest temperature, minus the base temperature, and never below zero.
+    None when either temperature is missing (0 °C is a temperature, not a missing value).
+    """
+    t_max = values.get("temperature_2m_max")
+    t_min = values.get("temperature_2m_min")
+    if t_max is None or t_min is None:
+        return None
+    return max(0.0, (float(t_max) + float(t_min)) / 2 - base)
+
+
+def stage_descriptor(gdd_points, accumulated_gdd: float) -> str:
+    """The stage whose interval [start, end) holds the accumulated degree days (the last one, if several do)."""
+    descriptor = NO_DESCRIPTOR
+    for interval in gdd_points:
+        if interval.start <= accumulated_gdd < interval.end:
+            descriptor = interval.descriptor
+    return descriptor
 
 def calculate_gdd(db: Session, parcel: Parcel, disease_models: List[Disease],
                   start: datetime.date, end: datetime.date):
@@ -121,7 +146,7 @@ def calculate_gdd(db: Session, parcel: Parcel, disease_models: List[Disease],
                     "@id": "urn:openagri:growingDegreeDaysForPestCalculation:{}".format(some_uuid),
                     "@type": "ObservationCollection",
                     "description": "The growing degree days calculation for a specific pest during a year, which is "
-                                   "the cumulative daily average temperature above zero.",
+                                   "the cumulative daily average temperature above the pest's base temperature.",
                     "observedProperty": {
                         "@id": "urn:openagri:growingDegreeDays:op:{}".format(some_uuid),
                         "@type": ["ObservableProperty", "Temperature"],
@@ -160,30 +185,18 @@ def calculate_gdd_wd(
         for day in weather_data["data"]:
 
             date = day["date"]
-            if not day["values"]["temperature_2m_max"]:
+            gdd_to_add = daily_degree_days(day["values"], disease_model.base_gdd)
+            if gdd_to_add is None:
                 break
 
-            avg_daily_temp = int(day["values"]["temperature_2m_max"])
-
-            gdd_to_add = 0
-
-            if avg_daily_temp > disease_model.base_gdd:
-                gdd_to_add = avg_daily_temp - disease_model.base_gdd
-
             accumulated_gdd += gdd_to_add
-
-            descriptor = "No defined descriptor for this amount of gdd"
-            for interval in disease_model.gdd_points:
-                if accumulated_gdd not in range(interval.start, interval.end):
-                    continue
-
-                descriptor = interval.descriptor
+            descriptor = stage_descriptor(disease_model.gdd_points, accumulated_gdd)
 
             gdd_values.append(
                 GDDResponseChunk(
                     date=date,
-                    gdd_value=int(gdd_to_add),
-                    accumulated_gdd=int(accumulated_gdd),
+                    gdd_value=round(gdd_to_add),
+                    accumulated_gdd=round(accumulated_gdd),
                     descriptor=descriptor
                 )
             )
@@ -215,7 +228,7 @@ def calculate_gdd_wd(
                     "@id": "urn:openagri:growingDegreeDaysForPestCalculation:{}".format(some_uuid),
                     "@type": "ObservationCollection",
                     "description": "The growing degree days calculation for a specific pest during a year, which is "
-                                   "the cumulative daily average temperature above zero.",
+                                   "the cumulative daily average temperature above the pest's base temperature.",
                     "observedProperty": {
                         "@id": "urn:openagri:growingDegreeDays:op:{}".format(some_uuid),
                         "@type": ["ObservableProperty", "Temperature"],
@@ -254,30 +267,18 @@ def calculate_base(
         for day in weather_data["data"]:
 
             date = day["date"]
-            if not day["values"]["temperature_2m_max"]:
+            gdd_to_add = daily_degree_days(day["values"], disease_model.base_gdd)
+            if gdd_to_add is None:
                 break
 
-            avg_daily_temp = int(day["values"]["temperature_2m_max"])
-
-            gdd_to_add = 0
-
-            if avg_daily_temp > disease_model.base_gdd:
-                gdd_to_add = avg_daily_temp - disease_model.base_gdd
-
             accumulated_gdd += gdd_to_add
-
-            descriptor = "No defined descriptor for this amount of gdd"
-            for interval in disease_model.gdd_points:
-                if accumulated_gdd not in range(interval.start, interval.end):
-                    continue
-
-                descriptor = interval.descriptor
+            descriptor = stage_descriptor(disease_model.gdd_points, accumulated_gdd)
 
             gdd_values.append(
                 GDDResponseChunk(
                     date=date,
-                    gdd_value=int(gdd_to_add),
-                    accumulated_gdd=int(accumulated_gdd),
+                    gdd_value=round(gdd_to_add),
+                    accumulated_gdd=round(accumulated_gdd),
                     descriptor=descriptor
                 )
             )
