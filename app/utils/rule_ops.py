@@ -14,6 +14,10 @@ from typing import Any, Iterable
 
 import pandas as pd
 
+# The level given when no rule applies: lower case, like the levels rules are stored with ("low",
+# "moderate", "high"), so a level filter and API clients see one spelling.
+NO_RULE_LEVEL = "low"
+
 OPERATORS = {
     ">": operator.gt,
     ">=": operator.ge,

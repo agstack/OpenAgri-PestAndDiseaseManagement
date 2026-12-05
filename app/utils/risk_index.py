@@ -11,7 +11,7 @@ import uuid
 
 from models import PestModel, Parcel
 from .wdutils import openmeteo_friendly_variables
-from .rule_ops import condition_true, rule_mask
+from .rule_ops import NO_RULE_LEVEL, condition_true, rule_mask
 
 prob_values = {
     "low": 1,
@@ -41,7 +41,7 @@ def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: L
 
     # Calculate the risks associated with each pest_model
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * df.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * df.shape[0]
 
         for rule in pm.rules:
             # A rule without conditions can't say when it applies (it used to crash this calculation).
@@ -137,7 +137,7 @@ def calculate_risk_index_probability_wd(
 
         for hour in weather_data["data"]:
 
-            current_rule_risk_index = "low"
+            current_rule_risk_index = NO_RULE_LEVEL
             for rule in pm.rules:
 
                 # A rule without conditions can't say when it applies (it used to fire every hour).
@@ -236,7 +236,7 @@ def calculate_forecast_risk_index(
     weather_data.rename(columns=reverse_dict, inplace=True)
 
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * weather_data.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * weather_data.shape[0]
 
         for rule in pm.rules:
             if len(rule.conditions) == 0:

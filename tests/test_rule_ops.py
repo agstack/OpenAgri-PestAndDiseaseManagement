@@ -137,3 +137,40 @@ def test_hourly_risk_never_runs_text_from_the_weather_data():
     with pytest.raises(TypeError):
         calculate_risk_index_probability_wd(PARCEL, [model], _hourly([{"temperature_2m": hostile}]), 40.0, 17.0)
     assert marker == {}
+
+
+def test_forecast_risk_spells_every_level_like_the_rules():
+    # Hours no rule applies to were labelled "Low" while rules give "low", "moderate" or "high", so a client
+    # filtering on "low" missed them.
+    from types import SimpleNamespace
+
+    from utils.risk_index import calculate_forecast_risk_index
+
+    model = FakePestModel("Powdery mildew", [
+        FakeRule("high", [_cond("atmospheric_temperature", ">", 20.0)]),
+        FakeRule("low", [_cond("atmospheric_temperature", "<", 5.0)]),
+    ])
+    weather = pd.DataFrame({
+        "date": pd.to_datetime(["2026-06-01 00:00", "2026-06-01 01:00", "2026-06-01 02:00"]),
+        "temperature_2m": [25.0, 12.0, 3.0],
+    })
+    parcel = SimpleNamespace(id="test", latitude=40.0, longitude=17.0)
+
+    doc = calculate_forecast_risk_index(parcel, [model], weather)
+
+    assert _levels(doc) == ["high", "low", "low"]
+
+
+def test_hourly_forecast_spells_every_level_like_the_rules():
+    from utils.wdutils import calculate_risk_index_forecast_wd
+
+    model = FakePestModel("Powdery mildew", [FakeRule("high", [_cond("atmospheric_temperature", ">", 20.0)])])
+    weather = pd.DataFrame({
+        "timestamp": ["2026-06-01T00:00", "2026-06-01T01:00"],
+        "ambient_temperature": [25.0, 12.0],
+    })
+    parcel = {"@id": "urn:farmcalendar:Parcel:test", "location": {"lat": 40.0, "long": 17.0}}
+
+    result = calculate_risk_index_forecast_wd(weather, parcel, [model], formatting="JSON")
+
+    assert [o["risk"] for o in result["models"][0]["observations"]] == ["high", "low"]
