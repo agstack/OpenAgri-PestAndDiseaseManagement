@@ -139,10 +139,10 @@ Risk scores per label: `low=10`, `moderate=40`, `high=80`, `critical=100`.
 
 | Score range | Class |
 |-------------|-------|
-| ≥ 75 | Critical |
-| ≥ 50 | High |
-| ≥ 25 | Moderate |
-| < 25 | Low |
+| ≥ 88 | Critical |
+| ≥ 65 | High |
+| ≥ 30 | Moderate |
+| < 30 | Low |
 
 ---
 
