@@ -43,7 +43,8 @@ def fetch_parcel_lat_lon(
             detail="Error during WKT parsing, provided WKT format has issues: {}".format(se)
         )
 
-    c_latitude = base_geometry.centroid.x
-    c_longitude = base_geometry.centroid.y
+    # WKT (and Farm Calendar's parcel boundaries) list longitude first: x is the longitude, y the latitude.
+    c_latitude = base_geometry.centroid.y
+    c_longitude = base_geometry.centroid.x
 
     return c_latitude, c_longitude
