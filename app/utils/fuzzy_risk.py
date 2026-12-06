@@ -10,6 +10,7 @@ calculate_fuzzy_risk(weather_df, threat_models) → results DataFrame
 from __future__ import annotations
 
 import datetime
+import functools
 import uuid
 import warnings
 from typing import Any, List, Optional
@@ -36,7 +37,10 @@ from utils.fuzzy_config import (
     PHENO_FUZZY_MARGIN_FRAC,
     WETNESS_HOURS_BY_RH,
     WETNESS_HOURS_BY_RAIN,
+    OPEN_METEO_ARCHIVE_LAG_DAYS,
+    OBSERVED_SEASON_CACHE_SIZE,
 )
+from utils.data import fetch_archive_hourly_for_range, fetch_forecast_hourly_for_range
 from core.config import settings
 
 warnings.filterwarnings("ignore")
@@ -382,11 +386,15 @@ def _definition_to_rules(definition: dict) -> list[dict]:
 def calculate_fuzzy_risk(
     weather_df:    pd.DataFrame,
     threat_models: list[Any],
+    score_from:    Optional[datetime.date] = None,
 ) -> pd.DataFrame:
     """Run the fuzzy risk model for all threat models over the weather period.
 
     threat_models: objects with .scientific_name, .common_name, .definition
                    (.definition is a dict with 'bio_params' and 'fuzzy_rules')
+    score_from:    first day to score (default: every day). Earlier days only feed
+                   the degree-day totals, the annual reference and the moving
+                   averages; no risk is returned for them.
 
     Returns DataFrame with columns:
       date, scientific_name, common_name, risk_score, risk_class, detail
@@ -396,6 +404,8 @@ def calculate_fuzzy_risk(
         for tm in threat_models
     }
     enriched = compute_features(weather_df, extra_t_bases=extra_t_bases)
+    if score_from is not None:
+        enriched = enriched[pd.to_datetime(enriched["date"]) >= pd.Timestamp(score_from)]
 
     results = []
     for tm in threat_models:
@@ -516,6 +526,89 @@ def _hourly_df_to_daily(df: pd.DataFrame) -> pd.DataFrame:
         rainfall=("rainfall", "sum"),
     ).reset_index()
     daily["date"] = pd.to_datetime(daily["date"])
+    return daily.sort_values("date").reset_index(drop=True)
+
+
+# Hourly variables the risk engine reads: temperature, humidity and rainfall
+_RISK_HOURLY_FIELDS = ["temperature_2m", "relative_humidity_2m", "precipitation"]
+
+
+def _season_start(day: datetime.date) -> datetime.date:
+    """First day of the degree-day season that day falls in: 1 January, or the
+    first of GDD_RESET_MONTH, as _gdd_season_key counts seasons."""
+    reset_month = settings.GDD_RESET_MONTH
+    year = day.year if day.month >= reset_month else day.year - 1
+    return datetime.date(year, reset_month, 1)
+
+
+def _observed_daily_df(
+    latitude:  float,
+    longitude: float,
+    first_day: datetime.date,
+    last_day:  datetime.date,
+) -> pd.DataFrame:
+    """Observed daily weather for scoring the days from first_day on.
+
+    Runs from the start of the season before the one first_day falls in up to
+    last_day. compute_features then counts the degree days of the current season
+    from its first day (1 January by default), and takes the total of the
+    previous, complete season as the annual reference of the phenological gate.
+
+    Days at least OPEN_METEO_ARCHIVE_LAG_DAYS old come from the OpenMeteo archive
+    in one request; later ones, which the archive may not hold yet, from the past
+    days of the forecast API, so that no day is missing. Days without a
+    temperature are left out. Nothing is stored.
+
+    Results are kept in memory per location, period and current date, so asking
+    again the same day (other threats, other days ahead) fetches nothing new.
+    """
+    season_start = _season_start(first_day)
+    return _observed_daily_df_cached(
+        round(float(latitude), 4),
+        round(float(longitude), 4),
+        season_start.replace(year=season_start.year - 1),
+        last_day,
+        datetime.date.today(),
+    ).copy()
+
+
+@functools.lru_cache(maxsize=OBSERVED_SEASON_CACHE_SIZE)
+def _observed_daily_df_cached(
+    latitude:   float,
+    longitude:  float,
+    start_date: datetime.date,
+    end_date:   datetime.date,
+    today:      datetime.date,
+) -> pd.DataFrame:
+    """Fetching behind _observed_daily_df. The result is shared through the cache: do not change it."""
+    archive_end = min(end_date, today - datetime.timedelta(days=OPEN_METEO_ARCHIVE_LAG_DAYS))
+    recent_start = max(start_date, archive_end + datetime.timedelta(days=1))
+
+    parts = []
+    if start_date <= archive_end:
+        hourly = fetch_archive_hourly_for_range(
+            latitude, longitude, start_date, archive_end,
+            hourly_fields=_RISK_HOURLY_FIELDS,
+            disk_cache=False,  # the range moves every day; the memory cache holds it instead
+        )
+        parts.append((_hourly_df_to_daily(hourly), start_date, archive_end))
+    if recent_start <= end_date:
+        hourly = fetch_forecast_hourly_for_range(
+            latitude, longitude, recent_start, end_date,
+            hourly_fields=_RISK_HOURLY_FIELDS,
+        )
+        parts.append((_hourly_df_to_daily(hourly), recent_start, end_date))
+
+    # Keep each source to its own days: the archive is asked for whole local days
+    # but the hours are labelled in UTC, which can spill into a neighbouring day.
+    frames = [
+        daily[(daily["date"] >= pd.Timestamp(lo)) & (daily["date"] <= pd.Timestamp(hi))]
+        for daily, lo, hi in parts
+    ]
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        return pd.DataFrame(columns=["date", "temp_max", "temp_min", "humidity", "rainfall"])
+    daily = pd.concat(frames, ignore_index=True).dropna(subset=["temp_max", "temp_min"])
     return daily.sort_values("date").reset_index(drop=True)
 
 

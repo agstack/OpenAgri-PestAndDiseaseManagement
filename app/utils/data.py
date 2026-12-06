@@ -177,13 +177,20 @@ def fetch_archive_hourly_for_range(
     longitude: float,
     start_date: datetime.date,
     end_date: datetime.date,
+    hourly_fields: list | None = None,
+    disk_cache: bool = True,
 ) -> pd.DataFrame:
     """Fetch hourly data from the OpenMeteo archive API for an arbitrary date range.
 
     Columns are renamed to match the DB Data model (atmospheric_temperature, etc.).
+    hourly_fields: OpenMeteo variables to request (default: every one the Data model stores).
+    disk_cache:    keep the response in the on-disk request cache, which never expires.
+                   Turn it off for ranges that move with the date, as each day would
+                   otherwise add another entry to the cache file.
     """
-    cache_session = requests_cache.CachedSession(".cache", expire_after=-1)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
+    fields        = hourly_fields or _FULL_HOURLY_FIELDS
+    session       = requests_cache.CachedSession(".cache", expire_after=-1) if disk_cache else None
+    retry_session = retry(session, retries=5, backoff_factor=0.2)
     openmeteo     = openmeteo_requests.Client(session=retry_session)
 
     try:
@@ -194,14 +201,14 @@ def fetch_archive_hourly_for_range(
                 "longitude":  longitude,
                 "start_date": start_date.strftime("%Y-%m-%d"),
                 "end_date":   end_date.strftime("%Y-%m-%d"),
-                "hourly":     _FULL_HOURLY_FIELDS,
+                "hourly":     fields,
                 "timezone":   "auto",
             },
         )
     finally:
         openmeteo.session.close()
 
-    return _openmeteo_response_to_dataframe(responses[0].Hourly(), _FULL_HOURLY_FIELDS)
+    return _openmeteo_response_to_dataframe(responses[0].Hourly(), fields)
 
 
 def fetch_forecast_hourly_for_range(
@@ -209,15 +216,18 @@ def fetch_forecast_hourly_for_range(
     longitude: float,
     start_date: datetime.date,
     end_date: datetime.date,
+    hourly_fields: list | None = None,
 ) -> pd.DataFrame:
     """Fetch hourly data from the OpenMeteo forecast API for the given date range.
 
     past_days and forecast_days are derived from the range vs today.
     Returned DataFrame is filtered to [start_date, end_date] and uses DB column names.
+    hourly_fields: OpenMeteo variables to request (default: every one the Data model stores).
     """
     today        = datetime.datetime.now().date()
     past_days    = max(0, (today - start_date).days)
     forecast_days = max(1, (end_date - today).days + 1)  # forecast_days is 1-based and required
+    fields       = hourly_fields or _FULL_HOURLY_FIELDS
 
     cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
     retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
@@ -229,7 +239,7 @@ def fetch_forecast_hourly_for_range(
             params={
                 "latitude":      latitude,
                 "longitude":     longitude,
-                "hourly":        _FULL_HOURLY_FIELDS,
+                "hourly":        fields,
                 "past_days":     past_days,
                 "forecast_days": forecast_days,
                 "timezone":      "auto",
@@ -238,7 +248,7 @@ def fetch_forecast_hourly_for_range(
     finally:
         openmeteo.session.close()
 
-    df = _openmeteo_response_to_dataframe(responses[0].Hourly(), _FULL_HOURLY_FIELDS)
+    df = _openmeteo_response_to_dataframe(responses[0].Hourly(), fields)
     # Clip to requested range
     mask = (df["date"].dt.date >= start_date) & (df["date"].dt.date <= end_date)
     return df[mask].reset_index(drop=True)
