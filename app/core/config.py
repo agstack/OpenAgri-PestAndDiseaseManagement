@@ -7,30 +7,26 @@ from os import environ
 
 
 class Settings(BaseSettings):
-    CORS_ORIGINS: List[AnyHttpUrl] | List[str] = None
+    CORS_ORIGINS: List[AnyHttpUrl] | List[str] = ["*"]
 
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
-    POSTGRES_DB: str
-    POSTGRES_HOST: str
-    POSTGRES_PORT: int
+    POSTGRES_DB: str = "pdm"
+    POSTGRES_HOST: str = "pdm_db"
+    POSTGRES_PORT: int = 5432
 
     SQLALCHEMY_DATABASE_URI: Optional[str] = None
 
     @field_validator("SQLALCHEMY_DATABASE_URI", mode="before")
-    def assemble_db_connection(cls, v: Optional[str], values) -> Any:
+    def assemble_db_connection(cls, v: Optional[str], info) -> Any:
         if isinstance(v, str):
             return v
-
-        url = "postgresql://{}:{}@{}:{}/{}".format(
-            environ.get("POSTGRES_USER"),
-            environ.get("POSTGRES_PASSWORD"),
-            environ.get("POSTGRES_HOST"),
-            environ.get("POSTGRES_PORT"),
-            environ.get("POSTGRES_DB")
+        # Built from the settings above (defaults included), which are validated before this field.
+        d = info.data
+        return "postgresql://{}:{}@{}:{}/{}".format(
+            d.get("POSTGRES_USER"), d.get("POSTGRES_PASSWORD"), d.get("POSTGRES_HOST"),
+            d.get("POSTGRES_PORT"), d.get("POSTGRES_DB"),
         )
-
-        return url
 
     PASSWORD_SCHEMA_OBJ: PasswordValidator = PasswordValidator()
     PASSWORD_SCHEMA_OBJ \
@@ -41,19 +37,20 @@ class Settings(BaseSettings):
         .has().digits() \
         .has().no().spaces() \
 
-    ACCESS_TOKEN_EXPIRATION_TIME: int
-    REFRESH_TOKEN_EXPIRATION_TIME: int
+    # Token lifetimes in minutes: 4 hours and 30 days.
+    ACCESS_TOKEN_EXPIRATION_TIME: int = 240
+    REFRESH_TOKEN_EXPIRATION_TIME: int = 43200
     JWT_KEY: str
-    SERVICE_PORT: int
-    JWT_ALGORITHM: str
+    SERVICE_PORT: int = 8003
+    JWT_ALGORITHM: str = "HS256"
 
     # Gatekeeper info
-    USING_GATEKEEPER: bool
-    GATEKEEPER_BASE_URL: Optional[AnyHttpUrl] = None
+    USING_GATEKEEPER: bool = True
+    GATEKEEPER_BASE_URL: Optional[AnyHttpUrl] = "http://gatekeeper:8001/"
     GATEKEEPER_USERNAME: Optional[str] = None
     GATEKEEPER_PASSWORD: Optional[str] = None
-    SERVICE_NAME: Optional[str] = None
-    LOGGING: str
+    SERVICE_NAME: Optional[str] = "pdm"
+    LOGGING: str = "INFO"
 
     OFFLINE_DEPLOYMENT: bool = False
     DISABLE_AUTH: bool = False

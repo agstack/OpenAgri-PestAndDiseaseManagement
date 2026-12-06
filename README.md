@@ -54,13 +54,13 @@ The application will be served on http://127.0.0.1:{SERVICE_PORT}, where SERVICE
 |---------|---------|---------|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | required | Database connection. With Docker Compose they also set up the `db` container, whose hostname is `POSTGRES_HOST` |
 | `JWT_KEY`, `JWT_ALGORITHM` | required | Key and algorithm (e.g. `HS256`) for the service's own tokens |
-| `ACCESS_TOKEN_EXPIRATION_TIME`, `REFRESH_TOKEN_EXPIRATION_TIME` | required | Token lifetimes in minutes |
-| `SERVICE_PORT` | required | Port the service listens on |
-| `LOGGING` | required | Log level, such as `INFO` or `DEBUG` |
-| `USING_GATEKEEPER` | required | `True`: tokens are checked with the OpenAgri Gatekeeper and the service registers its APIs there at startup; endpoints that take a Farm Calendar parcel ID (such as `/fuzzy-risk/fc/…`) only work with it. `False`: the service's own users and tokens |
-| `GATEKEEPER_BASE_URL`, `GATEKEEPER_USERNAME`, `GATEKEEPER_PASSWORD` | none | Gatekeeper address and the account used to register the APIs |
-| `SERVICE_NAME` | none | Name the APIs are registered under; the Gatekeeper reaches the service at `http://{SERVICE_NAME}:{SERVICE_PORT}/` |
-| `CORS_ORIGINS` | none | JSON list of allowed origins, e.g. `["*"]`; unset means no CORS headers |
+| `ACCESS_TOKEN_EXPIRATION_TIME`, `REFRESH_TOKEN_EXPIRATION_TIME` | `240`, `43200` | Token lifetimes in minutes (4 hours, 30 days) |
+| `SERVICE_PORT` | `8003` | Port the service listens on |
+| `LOGGING` | `INFO` | Log level, such as `INFO` or `DEBUG` |
+| `USING_GATEKEEPER` | `True` | `True`: tokens are checked with the OpenAgri Gatekeeper and the service registers its APIs there at startup; endpoints that take a Farm Calendar parcel ID (such as `/fuzzy-risk/fc/…`) only work with it. `False`: the service's own users and tokens |
+| `GATEKEEPER_BASE_URL`, `GATEKEEPER_USERNAME`, `GATEKEEPER_PASSWORD` | `http://gatekeeper:8001/`, none, none | Gatekeeper address and the account used to register the APIs |
+| `SERVICE_NAME` | `pdm` | Name the APIs are registered under; the Gatekeeper reaches the service at `http://{SERVICE_NAME}:{SERVICE_PORT}/` |
+| `CORS_ORIGINS` | `["*"]` | JSON list of the origins allowed to call the API from a browser |
 | `DISABLE_AUTH` | `False` | `True` switches off all authentication; not for production |
 | `OFFLINE_DEPLOYMENT`, `WEATHER_SERVICE_BASE_URL` | `False`, none | `True` enables the offline risk-index endpoint (`/model/{ids}/risk-index/forecast/weather-service/offline/`), which reads weather from the Weather service at that URL without a Gatekeeper |
 | `ENABLE_WEATHER_ENRICHMENT_ON_PARCEL_CREATE` | `True` | Fetch the past year's weather from OpenMeteo when a parcel is created |
