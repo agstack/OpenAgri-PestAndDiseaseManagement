@@ -1,7 +1,8 @@
 import datetime
-from typing import Optional, List
+import re
+from typing import Annotated, Optional, List
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from pydantic import UUID4
 
 # Accumulated growing degree-days (°C·day) a GDD interval may start or end at.
@@ -12,6 +13,28 @@ MAX_GDD = 100_000
 # Base temperature (°C) below which the pest doesn't develop; the dashboard uses the same range.
 MIN_BASE_TEMPERATURE = -10
 MAX_BASE_TEMPERATURE = 40
+
+# EPPO codes are 5 or 6 capital letters or digits, e.g. VENTIN for apple scab; the dashboard checks the same.
+_EPPO_CODE = re.compile(r"[A-Z0-9]{5,6}")
+
+
+def eppo_code_problem(code: str) -> Optional[str]:
+    """Why `code` (already trimmed) isn't an EPPO code, or None when it is."""
+    if not _EPPO_CODE.fullmatch(code):
+        return "'{}' isn't an EPPO code: use its 5 or 6 capital letters or digits, e.g. VENTIN.".format(code)
+    return None
+
+
+def _eppo_code(code: str) -> str:
+    problem = eppo_code_problem(code)
+    if problem:
+        raise ValueError(problem)
+    return code
+
+
+# Text that must say something: spaces around it are removed first, so spaces alone count as empty.
+FilledText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+EppoCode = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(_eppo_code)]
 
 
 class CreateDisease(BaseModel):
@@ -48,7 +71,7 @@ class ListDisease(BaseModel):
 class _GDDBounds(BaseModel):
     start: int = Field(ge=0, le=MAX_GDD)
     end: int = Field(ge=0, le=MAX_GDD)
-    descriptor: str
+    descriptor: FilledText
 
     @model_validator(mode="after")
     def end_after_start(self):
@@ -62,10 +85,10 @@ class GDDIntervalInput(_GDDBounds):
 
 
 class InputDisease(BaseModel):
-    name: str
-    eppo_code: str
+    name: FilledText
+    eppo_code: EppoCode
     base_gdd: int = Field(ge=MIN_BASE_TEMPERATURE, le=MAX_BASE_TEMPERATURE)
-    description: Optional[str]
+    description: Optional[FilledText]
     gdd_points: List[GDDIntervalInput] = Field(min_length=1)
 
 
@@ -90,10 +113,14 @@ class UpdateGDDInterval(_GDDBounds):
 
 
 class UpdateDiseaseModel(BaseModel):
-    name: str | None = None
-    eppo_code: str | None = None
+    """
+    Only the fields sent are changed. A changed EPPO code is checked by the endpoint (eppo_code_problem),
+    so a pest saved earlier with another code can still be edited while its code is kept, as in the dashboard.
+    """
+    name: FilledText | None = None
+    eppo_code: FilledText | None = None
     base_gdd: int | None = Field(None, ge=MIN_BASE_TEMPERATURE, le=MAX_BASE_TEMPERATURE)
-    description: str | None = None
+    description: FilledText | None = None
     gdd_points: List[UpdateGDDInterval] | None = Field(None, min_length=1)
 
     @field_validator("name", "eppo_code", "base_gdd", "gdd_points")

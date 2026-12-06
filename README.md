@@ -196,6 +196,8 @@ Each threat model stored in the `threat_model` table has a `definition` JSONB fi
 | `pheno_frac_lo` / `pheno_frac_hi` | float | Season window as fraction of annual GDD (0–1) |
 | `pheno_lo` / `pheno_hi` | float | Season window as absolute GDD units (alternative to fractions) |
 
+When a threat model is created or updated, `min_streak` (a whole number), the hours, fractions and GDD values can't be negative, and the ranges must run from low to high: `t_lethal_min` ≤ `t_optimal_min` ≤ `t_optimal_max` ≤ `t_lethal_max`, `pheno_frac_lo` ≤ `pheno_frac_hi`, `pheno_lo` ≤ `pheno_hi` (each pair checked when both are given). Temperatures may be any number. `scientific_name` and `common_name` are trimmed and must be 1 to 50 characters; on update they, `definition` and `crop_id` can be left out but not set to null, and a new `crop_id` must name an existing crop.
+
 **`fuzzy_rules` fields:**
 
 | Field | Type | Description |
