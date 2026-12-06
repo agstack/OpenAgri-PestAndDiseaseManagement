@@ -11,7 +11,7 @@ from core import settings
 from enum import Enum
 from utils.gatekeeper_client import GatekeeperClient
 from utils.weather_service_client import WeatherServiceClient
-from utils.rule_ops import rule_mask
+from utils.rule_ops import NO_RULE_LEVEL, rule_mask
 
 import pandas as pd
 
@@ -150,7 +150,7 @@ def calculate_risk_index_forecast_wd(
     df = pd.concat([df_owm, df[extra_cols]], axis=1)
 
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * df.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * df.shape[0]
 
         for rule in pm.rules:
             # A rule without conditions can't say when it applies (it used to crash this calculation).
