@@ -180,7 +180,7 @@ def calculate_risk_index_fc(
 @router.get("/{model_ids}/risk-index/forecast/", dependencies=[Depends(deps.get_jwt)])
 def calculate_risk_index_including_forecast(
     parcel_id: int,
-    past_days: int = 0,
+    past_days: int = settings.OPEN_METEO_MIN_PAST_DAYS,
     forecast_days: int = 7,
     model_ids: DatasetIds = Depends(list_path_param),
     db: Session = Depends(deps.get_db),

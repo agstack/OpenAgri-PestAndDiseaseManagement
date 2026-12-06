@@ -63,3 +63,36 @@ def test_calculate_base_stops_at_the_first_day_without_temperatures():
     weather = {"data": [_day(0, 30, 20), _day(1, None, None), _day(2, 30, 20)]}
     values = calculate_base([_pest()], weather).models[0].gdd_values
     assert len(values) == 1
+
+
+def test_calculate_gdd_tool_uses_each_days_highest_and_lowest_reading(monkeypatch):
+    """The tool endpoint counts degree days like the model endpoint: (highest + lowest) / 2 minus the base."""
+    import pandas as pd
+    from utils import gdd as gdd_module
+
+    columns = ["id", "date", "time", "atmospheric_temperature", "parcel_id"] + [
+        c for c in ("atmospheric_temperature_daily_min", "atmospheric_temperature_daily_max",
+                    "atmospheric_temperature_daily_average", "atmospheric_relative_humidity", "atmospheric_pressure",
+                    "precipitation", "average_wind_speed", "wind_direction", "wind_gust", "leaf_relative_humidity",
+                    "leaf_temperature", "leaf_wetness", "soil_temperature_10cm", "soil_temperature_20cm",
+                    "soil_temperature_30cm", "soil_temperature_40cm", "soil_temperature_50cm", "soil_temperature_60cm",
+                    "solar_irradiance_copernicus")]
+    rows = []
+    # 1 May: readings 20, 30, 20 -> highest 30, lowest 20 -> (30 + 20) / 2 - 10 = 15 (the hourly mean would give 13.3)
+    # 2 May: readings 4, 14 -> 9 - 10 < 0 -> 0
+    for i, (day, hour, temp) in enumerate([(1, 6, 20), (1, 12, 30), (1, 18, 20), (2, 6, 4), (2, 12, 14)]):
+        rows.append([i, datetime.date(2026, 5, day), datetime.time(hour), temp, 1] + [None] * (len(columns) - 5))
+    frame = pd.DataFrame(rows, columns=columns)
+    frame["date"] = pd.to_datetime(frame["date"])
+
+    monkeypatch.setattr(gdd_module.crud.data, "get_data_query_by_parcel_id_and_date_interval",
+                        lambda **kwargs: SimpleNamespace(statement=None))
+    monkeypatch.setattr(gdd_module.pd, "read_sql", lambda **kwargs: frame)
+    db = SimpleNamespace(connection=lambda: None, close=lambda: None)
+
+    response = gdd_module.calculate_gdd(db, SimpleNamespace(id=1), [_pest()],
+                                        datetime.date(2026, 5, 1), datetime.date(2026, 5, 2))
+    members = response["@graph"][0][0]["hasMember"]   # one single-item list per model
+    assert [m["phenomenonTime"] for m in members] == ["2026-05-01", "2026-05-02"]
+    assert [m["hasResult"]["hasValue"] for m in members] == ["15", "15"]
+    assert members[-1]["descriptor"] == "egg"

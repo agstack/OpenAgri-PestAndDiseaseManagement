@@ -1,7 +1,6 @@
 import datetime
 from typing import List, Optional
 
-import numpy as np
 import pandas as pd
 from sqlalchemy.orm import Session
 
@@ -77,45 +76,37 @@ def calculate_gdd(db: Session, parcel: Parcel, disease_models: List[Disease],
                   "solar_irradiance_copernicus",
                   "parcel_id"], axis=1)
 
+    # Each day's highest and lowest reading, so this tool counts degree days the same way as the
+    # model endpoint (daily_degree_days): the average of the two, minus the base, never below zero.
     try:
-        df = df.resample("1D", on="datetime").mean()
-    except AttributeError as ae:
+        daily = df.resample("1D", on="datetime")["atmospheric_temperature"].agg(["max", "min"])
+    except (AttributeError, KeyError) as ae:
         logger.warning(ae)
         return None
-
-    df["atmospheric_temperature"] = df["atmospheric_temperature"].apply(np.ceil)
 
     graph = []
 
     for disease_model in disease_models:
 
         gdd_values = []
-        acc_value = 0
+        acc_value = 0.0
 
-        for row in df.itertuples():
-            date = row[0].date()
-            avg_temp = row[1]
+        for row in daily.itertuples():
+            date = row.Index.date()
+            if pd.isna(row.max) or pd.isna(row.min):
+                continue    # a day without readings adds nothing
 
-            gdd_to_add = 0
-            if avg_temp > disease_model.base_gdd:
-                gdd_to_add = avg_temp - disease_model.base_gdd
-
+            gdd_to_add = daily_degree_days(
+                {"temperature_2m_max": row.max, "temperature_2m_min": row.min}, disease_model.base_gdd
+            )
             acc_value += gdd_to_add
-
-            # Find which descriptor should this gdd chunk take
-            descriptor = "No defined descriptor for this amount of gdd"
-            for interval in disease_model.gdd_points:
-                if acc_value not in range(interval.start, interval.end):
-                    continue
-
-                descriptor = interval.descriptor
 
             gdd_values.append(
                 GDDResponseChunk(
                     date=date,
-                    gdd_value=gdd_to_add,
-                    accumulated_gdd=acc_value,
-                    descriptor=descriptor
+                    gdd_value=round(gdd_to_add),
+                    accumulated_gdd=round(acc_value),
+                    descriptor=stage_descriptor(disease_model.gdd_points, acc_value)
                 )
             )
 
