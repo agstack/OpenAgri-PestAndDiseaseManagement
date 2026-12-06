@@ -6,7 +6,7 @@ psycopg2==2.9.9 # PSQL driver
 password-validator==1.0 # Enforceable rules for passwords
 pydantic-settings==2.2.1 # Pydantic settings options [donated to the python-org, not part of the main package anymore]
 passlib==1.7.4 # For password managment
-PyJWT==2.8.0 # Instead of jose (has a CVE)
+PyJWT==2.15.1 # Instead of jose (has a CVE)
 argon2_cffi==23.1.0 # Backend for Argon encryption
 openpyxl==3.1.2 # For Excel support up to 2010
 python-multipart==0.0.18 # For uploading files (.csv, .xlss ...)
