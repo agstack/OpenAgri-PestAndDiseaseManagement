@@ -1,6 +1,6 @@
 fastapi==0.165.2
 alembic==1.13.1 # DB migrations
-requests==2.34.2 # Readable HTTP
+requests==2.33.1 # Readable HTTP; 2.34 breaks requests-cache 1.2.1 (Open-Meteo calls)
 #pyargon2==1.0.7 # Encryption
 psycopg2==2.9.9 # PSQL driver
 password-validator==1.0 # Enforceable rules for passwords
