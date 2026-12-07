@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 
 RUN python -m venv /venv && \
-    /venv/bin/pip install -U pip==24.0 && \
+    /venv/bin/pip install -U pip==26.3 setuptools==84.2.1 && \
     /venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # ===========================================

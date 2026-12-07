@@ -2,7 +2,7 @@ import datetime
 import uuid
 from typing import Literal, Union, get_args, get_origin
 
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
 from core import settings
 
 from api.api_v1.endpoints import operator, pest_model, rule, tool, unit, model, disease, fuzzy_risk, crop, threat_model
@@ -36,7 +36,7 @@ def _build_params(route) -> str | None:
     parts = []
     for f in fields:
         token = _type_token(f.field_info.annotation)
-        if f.required:
+        if f.field_info.is_required():  # FastAPI's own ModelField.required said the same; newer versions dropped it
             parts.append(f"{f.alias}={{{token}}}")
         else:
             parts.append(f"{f.alias}?={{{token}}}")
@@ -58,27 +58,31 @@ def register_apis_to_gatekeeper():
     access = tokens["access"]
     refresh = tokens["refresh"]
 
-    # Register APIs
-    apis_to_register = APIRouter()
-    apis_to_register.include_router(operator.router, prefix="/operator")
-    apis_to_register.include_router(pest_model.router, prefix="/pest-model")
-    apis_to_register.include_router(rule.router, prefix="/rule")
-    apis_to_register.include_router(tool.router, prefix="/tool")
-    apis_to_register.include_router(unit.router, prefix="/unit")
-    apis_to_register.include_router(model.router, prefix="/model")
-    apis_to_register.include_router(disease.router, prefix="/disease")
-    apis_to_register.include_router(fuzzy_risk.router, prefix="/fuzzy-risk")
-    apis_to_register.include_router(crop.router, prefix="/crop")
-    apis_to_register.include_router(threat_model.router, prefix="/threat-model")
+    # Register APIs: every route of these routers, under its prefix. The routes are read from the routers
+    # themselves, because FastAPI 0.13x and later no longer copies routes into a router that includes them.
+    routers_to_register = (
+        ("/operator", operator.router),
+        ("/pest-model", pest_model.router),
+        ("/rule", rule.router),
+        ("/tool", tool.router),
+        ("/unit", unit.router),
+        ("/model", model.router),
+        ("/disease", disease.router),
+        ("/fuzzy-risk", fuzzy_risk.router),
+        ("/crop", crop.router),
+        ("/threat-model", threat_model.router),
+    )
 
     # Group by path: merge methods, keep first non-None params (GET typically precedes POST)
     route_groups: dict[str, dict] = {}
-    for api in apis_to_register.routes:
-        if api.path not in route_groups:
-            route_groups[api.path] = {"methods": [], "params": None}
-        route_groups[api.path]["methods"].extend(list(api.methods))
-        if not route_groups[api.path]["params"]:
-            route_groups[api.path]["params"] = _build_params(api)
+    for prefix, router in routers_to_register:
+        for api in router.routes:
+            path = prefix + api.path
+            if path not in route_groups:
+                route_groups[path] = {"methods": [], "params": None}
+            route_groups[path]["methods"].extend(list(api.methods))
+            if not route_groups[path]["params"]:
+                route_groups[path]["params"] = _build_params(api)
 
     for path, info in route_groups.items():
         try:
