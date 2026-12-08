@@ -95,7 +95,8 @@ if __name__ == "__main__":
     #   python risk_plot.py < response.json
     # or read from a file:
     #   python risk_plot.py response.json
-    import sys, os
+    import sys
+    import os
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
         with open(sys.argv[1], "r", encoding="utf-8") as f:
             data = json.load(f)

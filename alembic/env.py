@@ -18,19 +18,16 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-import sys
-from os.path import relpath, abspath, join
-from os import getcwd
-sys.path.insert(0, join(abspath(getcwd()), "app"))
-import models
-target_metadata = models.User.metadata
+# The models' metadata, for 'autogenerate' support. The service's modules are imported from app/, as the
+# service itself imports them, so that folder goes on the path first.
+import sys  # noqa: E402
+from os.path import abspath, join  # noqa: E402
+from os import getcwd  # noqa: E402
 
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
+sys.path.insert(0, join(abspath(getcwd()), "app"))
+import models  # noqa: E402
+
+target_metadata = models.User.metadata
 
 
 def run_migrations_offline() -> None:

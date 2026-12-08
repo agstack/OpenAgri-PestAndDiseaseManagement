@@ -32,7 +32,7 @@ This service uses FastAPI as a web framework to serve APIs, alembic for database
 
 You also need a PostgreSQL database (Docker Compose uses `postgres:16.3`). The service reads its settings from environment variables only; it does not load `.env` itself (see Configuration below). With the settings set, run `./entrypoint.sh 8003` from the repository root: it writes the database settings into `alembic.ini` (the file is changed in place), applies the migrations with `alembic upgrade head` and starts the app with `uvicorn --host 0.0.0.0 --port 8003 --app-dir=app main:app`.
 
-To run the tests, install `requirements-test.txt` and run `pytest` from the repository root. `pytest.ini` supplies dummy settings and the tests mock the database, so no PostgreSQL is needed.
+To run the tests, install `requirements-test.txt` and run `pytest` from the repository root. `pytest.ini` supplies dummy settings and the tests mock the database, so no PostgreSQL is needed. `ruff check .` checks the code with the rules in `ruff.toml`; GitHub runs both on every push and pull request (`.github/workflows/tests.yml`).
 
 <h3> Deploying via docker </h3>
 
@@ -414,7 +414,7 @@ All endpoints support two response shapes, selected via the `?format=` query par
 The `meta` / `detail` field contains debug information: best-matched rule, fuzzy activation degree (`mu`), phenological scaling factor (`mu_pheno`), consecutive wet-day streak, and leaf-wetness hours.
 
 # Contribution
-Please contact the maintainer of this repository.
+See the [contributing guide](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md), and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 The fuzzy risk engine (biological parameters, fuzzy rule sets, and domain expertise on pest/disease modelling) was developed in collaboration with **Agrobit S.r.l.**, whose agronomic knowledge underpins the threat model definitions used in this service.
 
