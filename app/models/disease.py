@@ -1,4 +1,4 @@
-from typing import List
+from typing import TYPE_CHECKING, List
 from uuid import uuid4
 
 from sqlalchemy import Column, String, Integer
@@ -6,6 +6,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, relationship
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.gddinterval import GDDInterval
 
 
 class Disease(Base):

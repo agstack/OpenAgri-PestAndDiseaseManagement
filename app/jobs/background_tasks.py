@@ -1,17 +1,15 @@
-import db.session
-
-from models import Parcel
-
-import openmeteo_requests
-import crud
-
-import requests_cache
-import pandas as pd
-from retry_requests import retry
-
+import logging
 from datetime import timedelta, datetime
 
+import pandas as pd
+
+import crud
+import db.session
+from models import Parcel
 from schemas import NewCreateData
+from utils.data import open_meteo_client
+
+logger = logging.getLogger(__name__)
 
 
 def get_open_meteo_data():
@@ -27,9 +25,8 @@ def get_open_meteo_data():
     # Set up the Open-Meteo API client with cache and retry on error
     # Set to 240, in an attempt to solve issue of service failing to fetch data after having worked for ~3 weeks.
     # This: https://github.com/open-meteo/open-meteo/issues/1042 issue was found and examined.
-    cache_session = requests_cache.CachedSession('.cache', expire_after=240)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=240)
+    stored = 0
 
     try:
         url = "https://api.open-meteo.com/v1/forecast"
@@ -111,9 +108,15 @@ def get_open_meteo_data():
                 ],
                 parcel_id=parcel_db.id
             )
+            stored += 1
     except Exception:
+        # The job runs unattended: record why it failed (Open-Meteo unreachable, an unexpected answer, the
+        # database) and try again at the next run.
+        logger.exception("The nightly weather fetch from Open-Meteo failed after %d of %d parcels", stored,
+                         len(parcels))
+    else:
+        logger.info("Nightly weather fetch from Open-Meteo: new data stored for %d of %d parcels.", stored,
+                    len(parcels))
+    finally:
         openmeteo.session.close()
         session.close()
-
-    openmeteo.session.close()
-    session.close()

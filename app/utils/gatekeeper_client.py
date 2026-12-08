@@ -1,8 +1,13 @@
+import logging
 from typing import Optional
 
 import requests
 from fastapi import HTTPException
 from requests import RequestException
+
+from core.config import GATEKEEPER_TIMEOUT_SECONDS
+
+logger = logging.getLogger(__name__)
 
 
 class GatekeeperClient:
@@ -16,24 +21,26 @@ class GatekeeperClient:
         if access_token:
             headers["Authorization"] = "Bearer {}".format(access_token)
         try:
-            return requests.post(self._base + path, headers=headers, json=body)
+            return requests.post(self._base + path, headers=headers, json=body, timeout=GATEKEEPER_TIMEOUT_SECONDS)
         except RequestException as exc:
+            logger.warning("Couldn't reach GateKeeper for %s: %s", path, exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Error, can't connect to gatekeeper instance [{}]".format(exc),
-            )
+            ) from exc
 
     def _get(self, path: str, access_token: Optional[str] = None, params: Optional[dict] = None):
         headers = {"Content-Type": "application/json"}
         if access_token:
             headers["Authorization"] = "Bearer {}".format(access_token)
         try:
-            return requests.get(self._base + path, headers=headers, params=params)
-        except RequestException:
+            return requests.get(self._base + path, headers=headers, params=params, timeout=GATEKEEPER_TIMEOUT_SECONDS)
+        except RequestException as exc:
+            logger.warning("Couldn't reach GateKeeper for %s: %s", path.split("?")[0], exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Error during proxy call via gk",
-            )
+            ) from exc
 
     # ── auth ─────────────────────────────────────────────────────────────────
 
@@ -74,8 +81,8 @@ class GatekeeperClient:
         if response.status_code // 100 != 2:
             raise HTTPException(status_code=400, detail="Error, gatekeeper raise issue with request.")
 
-    def register_service(self, access_token: str, payload: dict) -> None:
-        self._post("/api/register_service/", payload, access_token=access_token)
+    def register_service(self, access_token: str, payload: dict) -> requests.Response:
+        return self._post("/api/register_service/", payload, access_token=access_token)
 
     # ── proxied resources ─────────────────────────────────────────────────────
 

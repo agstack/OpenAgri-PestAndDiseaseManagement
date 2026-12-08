@@ -1,5 +1,5 @@
+from typing import Annotated
 from fastapi import APIRouter, Depends, UploadFile, File
-from sqlalchemy.orm import Session
 from api import deps
 
 import crud
@@ -12,7 +12,7 @@ router = APIRouter()
 
 @router.get("/", response_model=PestModels, dependencies=[Depends(deps.get_jwt)])
 def get_pest_models(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Returns all pest models
@@ -25,18 +25,21 @@ def get_pest_models(
 @router.post("/", response_model=PestModelDB, dependencies=[Depends(deps.get_jwt)])
 def create_pest_model(
         pm: CreatePestModel,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Create a base pest model
     """
 
-    return crud.pest_model.create(db=db, obj_in=pm)
+    pest_model_db = crud.pest_model.create(db=db, obj_in=pm)
+    if not pest_model_db:
+        raise deps.database_error("save the pest model")
+    return pest_model_db
 
 @router.post("/upload-excel/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def upload_pest_model(
-        excel_file: UploadFile = File(...),
-        db: Session = Depends(deps.get_db)
+        excel_file: Annotated[UploadFile, File()],
+        db: deps.DbSession
 ) -> Message:
     """
     Upload pest models via a definition file (excel)

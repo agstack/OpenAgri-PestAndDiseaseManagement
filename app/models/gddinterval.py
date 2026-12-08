@@ -1,7 +1,11 @@
+from typing import TYPE_CHECKING
 from sqlalchemy import Integer, Column, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.disease import Disease
 
 
 class GDDInterval(Base):

@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from typing import Any
+from typing import Annotated, Any
 
 from api import deps
 from api.deps import is_not_using_gatekeeper
@@ -17,7 +16,7 @@ router = APIRouter()
 @router.post("/register/", response_model=Message)
 def register(
         user_information: UserCreate,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Registration API for the service.
@@ -46,7 +45,8 @@ def register(
                 detail="User with email:{} already exists.".format(user_information.email)
             )
 
-        user.create(db=db, obj_in=user_information)
+        if not user.create(db=db, obj_in=user_information):
+            raise deps.database_error("save the account")
 
     response = Message(
         message="You have successfully registered!"
@@ -57,7 +57,7 @@ def register(
 
 @router.get("/me/", response_model=UserMe, dependencies=[Depends(is_not_using_gatekeeper)])
 def get_me(
-        current_user: User = Depends(deps.get_current_user)
+        current_user: Annotated[User, Depends(deps.get_current_user)]
 ) -> Any:
     """
     Returns user email

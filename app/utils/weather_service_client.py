@@ -1,6 +1,12 @@
+import logging
+
 import requests
 from fastapi import HTTPException
 from requests import RequestException
+
+from core.config import WEATHER_SERVICE_TIMEOUT_SECONDS
+
+logger = logging.getLogger(__name__)
 
 
 class WeatherServiceClient:
@@ -32,12 +38,14 @@ class WeatherServiceClient:
                 self._base + path,
                 headers={"Content-Type": "application/json"},
                 json=body,
+                timeout=WEATHER_SERVICE_TIMEOUT_SECONDS,
             )
-        except RequestException:
+        except RequestException as exc:
+            logger.warning("Couldn't reach the Weather service for %s: %s", path, exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Weather service connection error",
-            )
+            ) from exc
         self._check_response(response)
         return response.json()
 
@@ -47,12 +55,14 @@ class WeatherServiceClient:
                 self._base + path,
                 headers={"Content-Type": "application/json"},
                 params=params,
+                timeout=WEATHER_SERVICE_TIMEOUT_SECONDS,
             )
-        except RequestException:
+        except RequestException as exc:
+            logger.warning("Couldn't reach the Weather service for %s: %s", path, exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Weather service connection error",
-            )
+            ) from exc
         self._check_response(response)
         return response.json()
 

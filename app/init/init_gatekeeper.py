@@ -1,4 +1,5 @@
 import datetime
+import logging
 import uuid
 from typing import Literal, Union, get_args, get_origin
 
@@ -7,6 +8,8 @@ from core import settings
 
 from api.api_v1.endpoints import operator, pest_model, rule, tool, unit, model, disease, fuzzy_risk, crop, threat_model
 from utils.gatekeeper_client import GatekeeperClient
+
+logger = logging.getLogger(__name__)
 
 
 def _type_token(annotation) -> str:
@@ -43,6 +46,13 @@ def _build_params(route) -> str | None:
     return "&".join(parts)
 
 
+def _logout(client: GatekeeperClient, refresh: str) -> None:
+    try:
+        client.logout(refresh)
+    except HTTPException as e:
+        logger.warning("Couldn't sign out of GateKeeper after registering: %s", e.detail)
+
+
 def register_apis_to_gatekeeper():
     client = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL))
 
@@ -52,11 +62,17 @@ def register_apis_to_gatekeeper():
             username=str(settings.GATEKEEPER_USERNAME),
             password=str(settings.GATEKEEPER_PASSWORD),
         )
-    except HTTPException:
+    except HTTPException as e:
+        logger.exception("Couldn't sign in to GateKeeper at %s as %s, so the endpoints are not registered there: %s",
+                     settings.GATEKEEPER_BASE_URL, settings.GATEKEEPER_USERNAME, e.detail)
         return
 
-    access = tokens["access"]
-    refresh = tokens["refresh"]
+    access = tokens.get("access")
+    refresh = tokens.get("refresh")
+    if not access or not refresh:
+        logger.error("GateKeeper's sign-in answer for %s has no tokens, so the endpoints are not registered there.",
+                     settings.GATEKEEPER_USERNAME)
+        return
 
     # Register APIs: every route of these routers, under its prefix. The routes are read from the routers
     # themselves, because FastAPI 0.13x and later no longer copies routes into a router that includes them.
@@ -84,28 +100,28 @@ def register_apis_to_gatekeeper():
             if not route_groups[path]["params"]:
                 route_groups[path]["params"] = _build_params(api)
 
+    registered = 0
     for path, info in route_groups.items():
+        payload = {
+            "base_url": "http://{}:{}/".format(settings.SERVICE_NAME, settings.SERVICE_PORT),
+            "service_name": settings.SERVICE_NAME,
+            "endpoint": "api/v1/" + path.lstrip("/"),
+            "methods": info["methods"],
+        }
+        if info["params"]:
+            payload["params"] = info["params"]
         try:
-            payload = {
-                "base_url": "http://{}:{}/".format(settings.SERVICE_NAME, settings.SERVICE_PORT),
-                "service_name": settings.SERVICE_NAME,
-                "endpoint": "api/v1/" + path.lstrip("/"),
-                "methods": info["methods"],
-            }
-            if info["params"]:
-                payload["params"] = info["params"]
-            client.register_service(access_token=access, payload=payload)
-        except HTTPException:
-            try:
-                client.logout(refresh)
-            except HTTPException:
-                return
+            response = client.register_service(access_token=access, payload=payload)
+        except HTTPException as e:
+            logger.exception("GateKeeper stopped answering while registering %s (%s); %d of %d endpoints were "
+                         "registered.", payload["endpoint"], e.detail, registered, len(route_groups))
+            _logout(client, refresh)
             return
+        if response.ok:
+            registered += 1
+        else:
+            logger.warning("GateKeeper refused to register %s (HTTP %d).", payload["endpoint"], response.status_code)
 
-    # Logout
-    try:
-        client.logout(refresh)
-    except HTTPException:
-        return
-
-    return
+    logger.info("Registered %d of %d endpoints with GateKeeper (port %s).", registered, len(route_groups),
+                settings.SERVICE_PORT)
+    _logout(client, refresh)

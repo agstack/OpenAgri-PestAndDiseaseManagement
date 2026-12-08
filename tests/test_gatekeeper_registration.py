@@ -29,6 +29,7 @@ def _register(monkeypatch):
 
         def register_service(self, access_token, payload):
             calls.append(("register", payload))
+            return type("Response", (), {"ok": True, "status_code": 201})()
 
         def logout(self, refresh_token):
             calls.append(("logout", refresh_token))

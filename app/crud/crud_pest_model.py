@@ -1,6 +1,5 @@
 from typing import Any, Optional
 
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from crud.base import CRUDBase
 
@@ -16,16 +15,13 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
             joinedload(PestModel.rules).joinedload(Rule.conditions).joinedload(Condition.operator),
         ).filter(PestModel.id == id).first()
 
-    def create(self, db: Session, obj_in: CreatePestModel, **kwargs) -> Optional[PestModel]:
+    def create(self, db: Session, obj_in: CreatePestModel) -> Optional[PestModel]:
 
         pest_model_db = PestModel(name=obj_in.name, description=obj_in.description, geo_areas_of_application=obj_in.geo_areas_of_application)
 
         # Attempt to create a pest model entity
         db.add(pest_model_db)
-        try:
-            db.commit()
-        except SQLAlchemyError:
-            db.rollback()
+        if not self._commit(db, "save"):
             return None
         db.refresh(pest_model_db)
 
@@ -34,17 +30,10 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
 
         # Attempt to create the cultivations and bind them to the previously created pest model entity
         db.add_all(cultivations)
-        try:
-            db.commit()
-        except SQLAlchemyError:
-            db.rollback()
-
+        if not self._commit(db, "save the cultivations of"):
+            # Remove the pest model saved above, so nothing is left half-saved.
             db.delete(pest_model_db)
-            try:
-                db.commit()
-            except SQLAlchemyError:
-                return None
-
+            self._commit(db, "remove")
             return None
 
         for c in cultivations:

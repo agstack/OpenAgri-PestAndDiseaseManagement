@@ -1,9 +1,13 @@
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import Column, Integer, String, TIME, ForeignKey
 from sqlalchemy.orm import Mapped, relationship, mapped_column
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.condition import Condition
+    from models.pest_model import PestModel
 
 
 class Rule(Base):

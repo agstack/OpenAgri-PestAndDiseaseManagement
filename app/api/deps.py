@@ -1,4 +1,4 @@
-from typing import Generator
+from typing import Annotated, Generator
 
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
@@ -16,16 +16,27 @@ reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/login/access-token/", a
 
 
 def get_db() -> Generator:
+    db = SessionLocal()
     try:
-        db = SessionLocal()
         yield db
     finally:
         db.close()
 
 
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+def database_error(action: str) -> HTTPException:
+    """The answer when the database refused a change: it was rolled back (and logged), so nothing changed."""
+    return HTTPException(
+        status_code=500,
+        detail=f"The database couldn't {action}; nothing was changed. Please try again.",
+    )
+
+
 def get_jwt(
-        token: str = Depends(reusable_oauth2),
-        db: Session = Depends(get_db)
+        token: Annotated[str, Depends(reusable_oauth2)],
+        db: DbSession
 ):
     if settings.DISABLE_AUTH:
         return "disabled"
@@ -53,6 +64,10 @@ def get_jwt(
 
     return token
 
+
+AccessToken = Annotated[str, Depends(get_jwt)]
+
+
 def get_refresh_token(
         refresh_token: str = None
 ):
@@ -77,8 +92,8 @@ def get_refresh_token(
 
 # Only use when you're expecting a token that came from PDM, not GK
 def get_current_user(
-        token: str = Depends(get_jwt),
-        db: Session = Depends(get_db)
+        token: AccessToken,
+        db: DbSession
 ) -> User:
 
     if settings.DISABLE_AUTH:

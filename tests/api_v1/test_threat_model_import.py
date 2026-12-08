@@ -207,3 +207,10 @@ class TestImportRefused:
         assert r.status_code == 500
         assert "nothing was imported" in r.json()["detail"]
         assert stored(make_session) == (0, 0)
+
+
+def test_json_that_is_not_an_object_of_crops_is_refused(client):
+    # A list used to end the request with an internal error (500).
+    r = client.post("/import-json/", files={"file": ("pest.json", b"[1, 2]")})
+    assert r.status_code == 422
+    assert "one JSON object" in r.json()["detail"]

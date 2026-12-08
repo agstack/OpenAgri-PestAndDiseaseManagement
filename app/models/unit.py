@@ -1,7 +1,11 @@
+from typing import TYPE_CHECKING
 from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import relationship, Mapped
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.condition import Condition
 
 
 class Unit(Base):

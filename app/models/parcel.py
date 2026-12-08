@@ -1,9 +1,12 @@
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from sqlalchemy import Column, Integer, Float, String
 from sqlalchemy.orm import Mapped, relationship
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.data import Data
 
 
 class Parcel(Base):

@@ -3,8 +3,8 @@ from .risk_index import *
 from .data import *
 from .gdd import *
 from .gkutils import *
-from .custom_logger import get_logger
+from .custom_logger import get_logger as get_logger
 from .fcutils import *
 from .wdutils import *
-from .weather_service_client import WeatherServiceClient
-from .gatekeeper_client import GatekeeperClient
+from .weather_service_client import WeatherServiceClient as WeatherServiceClient
+from .gatekeeper_client import GatekeeperClient as GatekeeperClient

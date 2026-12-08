@@ -9,3 +9,17 @@ from .crud_parcel import parcel
 from .crud_disease import disease
 from .crud_crop import crop
 from .crud_threat_model import threat_model
+
+__all__ = [
+    "user",
+    "unit",
+    "operator",
+    "data",
+    "condition",
+    "rule",
+    "pest_model",
+    "parcel",
+    "disease",
+    "crop",
+    "threat_model",
+]

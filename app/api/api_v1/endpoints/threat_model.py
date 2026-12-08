@@ -1,17 +1,17 @@
 import json
+import logging
 import math
 import re
 import uuid
 from collections import defaultdict
 from functools import partial
-from typing import List, Optional
+from typing import Annotated, List, Optional
 from uuid import UUID
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import ValidationError
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -23,6 +23,7 @@ from schemas.threat_model import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # "medium" scores the same as "moderate" in the risk engine (utils/fuzzy_risk.py), so an
 # Excel row saying "Medium" is imported as moderate instead of being refused.
@@ -143,6 +144,7 @@ def _parse_risk(raw) -> str:
 
 def _save_failed(error: SQLAlchemyError, what: str = "saved") -> HTTPException:
     """The HTTP error for a failed save; the crud layer has already rolled back, so nothing was changed."""
+    logger.error("A risk model couldn't be %s: %s", what, error)
     if isinstance(error, (DataError, IntegrityError)):
         return HTTPException(
             status_code=422,
@@ -156,8 +158,8 @@ def _save_failed(error: SQLAlchemyError, what: str = "saved") -> HTTPException:
 
 @router.get("/", response_model=List[ThreatModelDB], dependencies=[Depends(deps.get_jwt)])
 def list_threat_models(
+    db: deps.DbSession,
     crop_id: Optional[UUID] = None,
-    db: Session = Depends(deps.get_db),
 ):
     if crop_id:
         return crud.threat_model.get_by_crop(db=db, crop_id=crop_id)
@@ -167,7 +169,7 @@ def list_threat_models(
 @router.post("/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
 def create_threat_model(
     tm_in: ThreatModelCreate,
-    db: Session = Depends(deps.get_db),
+    db: deps.DbSession,
 ):
     crop = crud.crop.get(db=db, id=tm_in.crop_id)
     if not crop:
@@ -175,14 +177,14 @@ def create_threat_model(
     try:
         return crud.threat_model.create(db=db, obj_in=tm_in)
     except SQLAlchemyError as e:
-        raise _save_failed(e)
+        raise _save_failed(e) from e
 
 
 @router.patch("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
 def update_threat_model(
     tm_id: UUID,
     tm_in: ThreatModelUpdate,
-    db: Session = Depends(deps.get_db),
+    db: deps.DbSession,
 ):
     """
     Changes the fields sent; a definition sent replaces the stored one. Names, crop and definition
@@ -196,13 +198,13 @@ def update_threat_model(
     try:
         return crud.threat_model.update(db=db, db_obj=obj, obj_in=tm_in)
     except SQLAlchemyError as e:
-        raise _save_failed(e)
+        raise _save_failed(e) from e
 
 
 @router.delete("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
 def delete_threat_model(
     tm_id: UUID,
-    db: Session = Depends(deps.get_db),
+    db: deps.DbSession,
 ):
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
@@ -210,7 +212,7 @@ def delete_threat_model(
     try:
         return crud.threat_model.remove(db=db, id=tm_id)
     except SQLAlchemyError as e:
-        raise _save_failed(e, "deleted")
+        raise _save_failed(e, "deleted") from e
 
 
 # ─── bulk import from Excel ───────────────────────────────────────────────────
@@ -289,8 +291,8 @@ def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
 
 @router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
 def import_from_excel(
-    file: UploadFile = File(...),
-    db: Session = Depends(deps.get_db),
+    file: Annotated[UploadFile, File()],
+    db: deps.DbSession,
 ):
     """Bulk import fuzzy rules from db_crops_PDM.xlsx format.
 
@@ -304,8 +306,8 @@ def import_from_excel(
     """
     try:
         df = pd.read_excel(file.file)
-    except Exception as e:
-        raise _import_refused(f"The file can't be read as an Excel (.xlsx) workbook: {e}")
+    except Exception as e:  # pandas and openpyxl raise many kinds of error for a file that isn't a workbook
+        raise _import_refused(f"The file can't be read as an Excel (.xlsx) workbook: {e}") from e
 
     # Columns with no header and no values are stray formatting, not data.
     df = df.loc[:, [not (str(c).startswith("Unnamed:") and df[c].isna().all()) for c in df.columns]]
@@ -368,12 +370,13 @@ def import_from_excel(
             created_tms += 1
 
         db.commit()
-    except SQLAlchemyError:
+    except SQLAlchemyError as e:
         db.rollback()
+        logger.exception("The risk model import couldn't be saved: %s", e)
         raise HTTPException(
             status_code=500,
             detail="A database error occurred while importing; nothing was imported. Please try again.",
-        )
+        ) from e
 
     return {"created_crops": created_crops, "created_threat_models": created_tms}
 
@@ -382,8 +385,8 @@ def import_from_excel(
 
 @router.post("/import-json/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
 def import_from_json(
-    file: UploadFile = File(...),
-    db: Session = Depends(deps.get_db),
+    file: Annotated[UploadFile, File()],
+    db: deps.DbSession,
 ):
     """Merge bio_params from pest.json format into existing ThreatModel records.
 
@@ -395,8 +398,14 @@ def import_from_json(
         raw = file.file.read().decode("utf-8")
         cleaned = re.sub(r"//[^\n]*", "", raw)
         data = json.loads(cleaned)
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Cannot parse JSON: {e}")
+    except ValueError as e:  # not UTF-8, or not JSON
+        raise HTTPException(status_code=422, detail=f"Cannot parse JSON: {e}") from e
+    if not isinstance(data, dict):
+        raise HTTPException(
+            status_code=422,
+            detail="The file must hold one JSON object: crop names, each with its pests and their parameters "
+                   "(as in data/pest.json).",
+        )
 
     updated = 0
     all_tms = crud.threat_model.get_multi(db=db, limit=10000)
@@ -444,12 +453,13 @@ def import_from_json(
                     )
                 else:
                     crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
-            except SQLAlchemyError:
+            except SQLAlchemyError as e:
+                logger.exception("Merging the parameters of %s couldn't be saved: %s", pest_key, e)
                 raise HTTPException(
                     status_code=500,
                     detail=f"A database error occurred while merging; {updated} risk model"
                            f"{'s were' if updated != 1 else ' was'} updated before it. Please try again.",
-                )
+                ) from e
             updated += 1
 
     return {"updated_threat_models": updated}

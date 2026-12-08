@@ -1,4 +1,4 @@
-import traceback
+import logging
 from typing import List, Dict, Any, Optional
 
 from fastapi.encoders import jsonable_encoder
@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session, joinedload
 from crud.base import CRUDBase
 from models import Disease, GDDInterval
 from schemas import CreateDisease, GDDIntervalInput, UpdateDiseaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
@@ -38,7 +40,7 @@ class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
             db.commit()
         except SQLAlchemyError:
             db.rollback()
-            traceback.print_exc()
+            logger.exception("Couldn't save a pest and its GDD points.")
             raise
 
         db.refresh(disease_db_obj)
@@ -79,7 +81,7 @@ class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
             db.commit()
         except SQLAlchemyError:
             db.rollback()
-            traceback.print_exc()
+            logger.exception("Couldn't save a pest and its GDD points.")
             raise
 
         db.refresh(db_obj)

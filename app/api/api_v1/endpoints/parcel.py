@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -14,7 +13,7 @@ router = APIRouter()
 
 @router.get("/", response_model=Parcels, dependencies=[Depends(deps.get_jwt)])
 def get_all_parcels(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Parcels:
     """
     Returns a list of all parcels present in the system
@@ -27,13 +26,15 @@ def get_all_parcels(
 @router.post("/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def upload_parcel_lat_lon(
         parcel_information: CreateParcel,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Upload a set of latitude and longitude values, that represent a parcel location
     """
 
     parcel_db = crud.parcel.create(db=db, obj_in=parcel_information)
+    if not parcel_db:
+        raise deps.database_error("save the parcel")
 
     if settings.ENABLE_WEATHER_ENRICHMENT_ON_PARCEL_CREATE:
         fetch_historical_data_for_parcel(db=db, parcel=parcel_db)
@@ -47,7 +48,7 @@ def upload_parcel_lat_lon(
 @router.post("/wkt-format/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def upload_parcel_wkt(
         parcel_information: ParcelWKT,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Upload a WKT polygon, that represents a parcel location (latitude, longitude)
@@ -62,12 +63,14 @@ def upload_parcel_wkt(
             status_code=400,
             detail="Error during WKT parsing, please check format, floats,"
                    " that it encompasses a closed structure. Specific exception information: [{}]".format(se)
-        )
+        ) from se
 
     c_latitude = base_geometry.centroid.x
     c_longitude = base_geometry.centroid.y
 
     parcel_db = crud.parcel.create(db=db, obj_in=CreateParcel(latitude=c_latitude, longitude=c_longitude, name=parcel_information.name))
+    if not parcel_db:
+        raise deps.database_error("save the parcel")
 
     if settings.ENABLE_WEATHER_ENRICHMENT_ON_PARCEL_CREATE:
         fetch_historical_data_for_parcel(db=db, parcel=parcel_db)
@@ -81,7 +84,7 @@ def upload_parcel_wkt(
 @router.delete("/{parcel_id}/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def delete_parcel_by_id(
         parcel_id: int,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Removes a parcel from the system via ID
@@ -95,7 +98,8 @@ def delete_parcel_by_id(
             detail="Error, no parcel with ID:{} found.".format(parcel_id)
         )
 
-    crud.parcel.remove(db=db, id=parcel_id)
+    if not crud.parcel.remove(db=db, id=parcel_id):
+        raise deps.database_error("delete the parcel")
 
     response_object = Message(
         message="Successfully removed parcel with ID:{}".format(parcel_id)

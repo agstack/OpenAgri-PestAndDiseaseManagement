@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -28,7 +27,7 @@ def _save_failed(error: SQLAlchemyError) -> HTTPException:
 
 @router.get("/", response_model=ListDisease, dependencies=[Depends(deps.get_jwt)])
 def get_all_diseases(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> ListDisease:
     """
     Returns a list of all diseases
@@ -41,7 +40,7 @@ def get_all_diseases(
 @router.post("/", response_model=DiseaseDB, dependencies=[Depends(deps.get_jwt)])
 def create_disease(
         input_obj: InputDisease,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> DiseaseDB:
     """
     Create a new disease with its GDD points, all in one transaction.
@@ -63,7 +62,7 @@ def create_disease(
             gdd_points=input_obj.gdd_points
         )
     except SQLAlchemyError as e:
-        raise _save_failed(e)
+        raise _save_failed(e) from e
 
     return disease_db
 
@@ -71,7 +70,7 @@ def create_disease(
 @router.get("/{disease_name}/", response_model=DiseaseDB, dependencies=[Depends(deps.get_jwt)])
 def get_by_name(
         disease_name: str,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> DiseaseDB:
     """
     Returns a disease by name, if it exists
@@ -90,7 +89,7 @@ def get_by_name(
 @router.delete("/{disease_id}/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def remove_disease(
         disease_id: UUID4,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Remove a disease by ID
@@ -104,7 +103,8 @@ def remove_disease(
             detail="Error, disease with ID {} does not exist".format(disease_id)
         )
 
-    crud.disease.remove(db=db, id=disease_id)
+    if not crud.disease.remove(db=db, id=disease_id):
+        raise deps.database_error("delete the pest")
 
     response_obj = Message(message="Successfully removed disease with ID {}".format(disease_id))
 
@@ -114,7 +114,7 @@ def remove_disease(
 def patch_disease(
         disease_id: UUID4,
         disease_model: UpdateDiseaseModel,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Patch an existing disease by passing values that should be updated
@@ -142,6 +142,6 @@ def patch_disease(
     try:
         crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
     except SQLAlchemyError as e:
-        raise _save_failed(e)
+        raise _save_failed(e) from e
 
     return

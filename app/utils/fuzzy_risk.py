@@ -11,16 +11,13 @@ from __future__ import annotations
 
 import datetime
 import functools
+import logging
 import uuid
-import warnings
 from typing import Any, List, Optional
 
 import numpy as np
-import openmeteo_requests
 import pandas as pd
-import requests_cache
 from fastapi import HTTPException
-from retry_requests import retry
 from sqlalchemy.orm import Session
 
 import crud
@@ -40,10 +37,10 @@ from utils.fuzzy_config import (
     OPEN_METEO_ARCHIVE_LAG_DAYS,
     OBSERVED_SEASON_CACHE_SIZE,
 )
-from utils.data import fetch_archive_hourly_for_range, fetch_forecast_hourly_for_range
+from utils.data import fetch_archive_hourly_for_range, fetch_forecast_hourly_for_range, open_meteo_client
 from core.config import settings
 
-warnings.filterwarnings("ignore")
+logger = logging.getLogger(__name__)
 
 _RISK_SCORE_MAP = {
     "critical": 100,
@@ -466,9 +463,7 @@ def _openmeteo_to_daily_df(latitude: float, longitude: float, days_ahead: int) -
     if days_ahead > settings.OPEN_METEO_MAX_FORECAST_DAYS:
         days_ahead = settings.OPEN_METEO_MAX_FORECAST_DAYS
 
-    cache_sess = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_sess = retry(cache_sess, retries=3, backoff_factor=0.2)
-    client     = openmeteo_requests.Client(session=retry_sess)
+    client = open_meteo_client(expire_after=3600, retries=3)
 
     try:
         responses = client.weather_api(
@@ -481,7 +476,8 @@ def _openmeteo_to_daily_df(latitude: float, longitude: float, days_ahead: int) -
             },
         )
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenMeteo error: {e}")
+        logger.warning("Open-Meteo forecast for (%s, %s) failed: %s", latitude, longitude, e)
+        raise HTTPException(status_code=502, detail=f"OpenMeteo error: {e}") from e
     finally:
         client.session.close()
 

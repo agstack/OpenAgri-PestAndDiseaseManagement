@@ -1,7 +1,13 @@
+from typing import TYPE_CHECKING
 from sqlalchemy import Column, Integer, ForeignKey, Float
 from sqlalchemy.orm import mapped_column, Mapped, relationship
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.operator import Operator
+    from models.rule import Rule
+    from models.unit import Unit
 
 
 class Condition(Base):

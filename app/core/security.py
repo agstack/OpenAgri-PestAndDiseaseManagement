@@ -38,11 +38,11 @@ def decode_token(
         payload = jwt.decode(
             access_token, settings.JWT_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
-    except (jwt.PyJWTError, ValidationError):
+    except (jwt.PyJWTError, ValidationError) as error:
         raise HTTPException(
             status_code=403,
             detail="Could not validate credentials",
-        )
+        ) from error
 
     return payload["sub"]
 

@@ -22,7 +22,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
     # SQLAlchemyError again, so the endpoint can answer with an HTTP error instead of a 500
     # from returning None.
 
-    def create(self, db: Session, obj_in: ThreatModelCreate, **kwargs) -> ThreatModel:
+    def create(self, db: Session, obj_in: ThreatModelCreate) -> ThreatModel:
         # crop_id stays a UUID (jsonable_encoder made it text, which only Postgres accepted);
         # definition becomes a plain dict for JSONB.
         data = obj_in.model_dump()
@@ -36,7 +36,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
         db.refresh(db_obj)
         return db_obj
 
-    def remove(self, db: Session, id, **kwargs) -> Optional[ThreatModel]:
+    def remove(self, db: Session, id) -> Optional[ThreatModel]:
         obj = db.get(self.model, id)
         db.delete(obj)
         try:
@@ -46,7 +46,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
             raise
         return obj
 
-    def update(self, db: Session, db_obj: ThreatModel, obj_in, **kwargs) -> ThreatModel:
+    def update(self, db: Session, db_obj: ThreatModel, obj_in) -> ThreatModel:
         update_data = (
             obj_in if isinstance(obj_in, dict)
             else obj_in.model_dump(exclude_unset=True)

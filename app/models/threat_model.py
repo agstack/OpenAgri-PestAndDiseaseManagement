@@ -1,3 +1,4 @@
+from typing import TYPE_CHECKING
 import uuid
 
 from sqlalchemy import String, ForeignKey
@@ -5,6 +6,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.base_class import Base
+
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.crop import Crop
 
 
 class ThreatModel(Base):

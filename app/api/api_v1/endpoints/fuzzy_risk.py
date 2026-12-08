@@ -14,7 +14,6 @@ from typing import List, Literal, Optional
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -57,8 +56,8 @@ class FuzzyRiskHistoricalFcRequest(BaseModel):
 @router.post("/calculate/", dependencies=[Depends(deps.get_jwt)])
 def calculate_risk(
     req: FuzzyRiskCalculateRequest,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    db: Session = Depends(deps.get_db),
 ):
     """Historical fuzzy risk from stored weather data."""
     parcel = crud.parcel.get(db=db, id=req.parcel_id)
@@ -84,8 +83,8 @@ def calculate_risk(
 @router.post("/forecast/", dependencies=[Depends(deps.get_jwt)])
 def forecast_risk(
     req: FuzzyRiskForecastRequest,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    db: Session = Depends(deps.get_db),
 ):
     """Forecast fuzzy risk via OpenMeteo."""
     parcel = crud.parcel.get(db=db, id=req.parcel_id)
@@ -108,8 +107,8 @@ def forecast_risk(
 @router.post("/historical/", dependencies=[Depends(deps.get_jwt)])
 def historical_fetch_and_calculate(
     req: FuzzyRiskFetchRequest,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    db: Session = Depends(deps.get_db),
 ):
     """Fetch historical weather from the OpenMeteo archive API for a date range,
     store new rows (dedupe on parcel+date+time), and calculate fuzzy risk."""
@@ -128,8 +127,9 @@ def historical_fetch_and_calculate(
         hourly_df = fetch_archive_hourly_for_range(
             parcel.latitude, parcel.longitude, req.from_date, req.to_date,
         )
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenMeteo archive error: {e}")
+    except Exception as e:  # Open-Meteo's client raises its own errors as well as the requests ones
+        logger.warning("Open-Meteo archive for parcel %s failed: %s", req.parcel_id, e)
+        raise HTTPException(status_code=502, detail=f"OpenMeteo archive error: {e}") from e
 
     if hourly_df.empty:
         raise HTTPException(status_code=502, detail="No data returned from OpenMeteo archive")
@@ -144,9 +144,9 @@ def historical_fetch_and_calculate(
 @router.post("/fc/forecast/", dependencies=[Depends(deps.is_using_gatekeeper)])
 def forecast_risk_fc(
     req: FuzzyRiskForecastFcRequest,
+    access_token: deps.AccessToken,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    access_token: str = Depends(deps.get_jwt),
-    db: Session = Depends(deps.get_db),
 ):
     """Forecast fuzzy risk via OpenMeteo for a Farm Calendar parcel (UUID-based).
 
@@ -173,7 +173,7 @@ def forecast_risk_fc(
     first_day = pd.Timestamp(daily_df["date"].min()).date()
     try:
         observed_df = _observed_daily_df(lat, lon, first_day, first_day - datetime.timedelta(days=1))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - logged; the forecast is still given
         # Still give the forecast; the gate then sees only the forecast days, as it used to.
         logger.warning("No observed weather for the season gate at (%s, %s): %s", lat, lon, e)
         observed_df = daily_df.iloc[0:0]
@@ -187,9 +187,9 @@ def forecast_risk_fc(
 @router.post("/fc/historical/", dependencies=[Depends(deps.is_using_gatekeeper)])
 def historical_risk_fc(
     req: FuzzyRiskHistoricalFcRequest,
+    access_token: deps.AccessToken,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    access_token: str = Depends(deps.get_jwt),
-    db: Session = Depends(deps.get_db),
 ):
     """Fuzzy risk for a past period from observed weather (OpenMeteo archive) for a
     Farm Calendar parcel (UUID-based).
@@ -228,8 +228,9 @@ def historical_risk_fc(
 
     try:
         weather_df = _observed_daily_df(lat, lon, req.from_date, req.to_date)
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenMeteo archive error: {e}")
+    except Exception as e:  # Open-Meteo's client raises its own errors as well as the requests ones
+        logger.warning("Open-Meteo archive for (%s, %s) failed: %s", lat, lon, e)
+        raise HTTPException(status_code=502, detail=f"OpenMeteo archive error: {e}") from e
 
     if not (weather_df["date"] >= pd.Timestamp(req.from_date)).any():
         raise HTTPException(status_code=502, detail="No data returned from OpenMeteo archive")
@@ -242,8 +243,8 @@ def historical_risk_fc(
 @router.post("/forecast-fetch/", dependencies=[Depends(deps.get_jwt)])
 def forecast_fetch_and_calculate(
     req: FuzzyRiskFetchRequest,
+    db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
-    db: Session = Depends(deps.get_db),
 ):
     """Fetch weather from the OpenMeteo forecast API for a date range,
     store new rows (dedupe on parcel+date+time), and calculate fuzzy risk."""
@@ -262,8 +263,9 @@ def forecast_fetch_and_calculate(
         hourly_df = fetch_forecast_hourly_for_range(
             parcel.latitude, parcel.longitude, req.from_date, req.to_date,
         )
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenMeteo forecast error: {e}")
+    except Exception as e:  # Open-Meteo's client raises its own errors as well as the requests ones
+        logger.warning("Open-Meteo forecast for parcel %s failed: %s", req.parcel_id, e)
+        raise HTTPException(status_code=502, detail=f"OpenMeteo forecast error: {e}") from e
 
     if hourly_df.empty:
         raise HTTPException(status_code=502, detail="No data returned from OpenMeteo forecast")

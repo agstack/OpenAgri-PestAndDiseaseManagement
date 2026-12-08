@@ -15,7 +15,6 @@ from utils.rule_ops import NO_RULE_LEVEL, rule_mask
 
 import pandas as pd
 
-# WEATHER_DATA_API_CALL_URL = str(settings.GATEKEEPER_BASE_URL).strip("/") + "/api/proxy/weather_data"
 
 class TimeUnit(Enum):
     HOURLY = "hourly"

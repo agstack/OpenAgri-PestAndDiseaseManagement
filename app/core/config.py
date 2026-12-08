@@ -3,7 +3,6 @@ from typing import Optional, Any, List
 from password_validator import PasswordValidator
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings
-from os import environ
 
 
 class Settings(BaseSettings):
@@ -18,6 +17,7 @@ class Settings(BaseSettings):
     SQLALCHEMY_DATABASE_URI: Optional[str] = None
 
     @field_validator("SQLALCHEMY_DATABASE_URI", mode="before")
+    @classmethod
     def assemble_db_connection(cls, v: Optional[str], info) -> Any:
         if isinstance(v, str):
             return v
@@ -67,3 +67,9 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# Time limits (seconds) on calls to other services, so a service that doesn't answer can't hold a request (or the
+# token check on every request) forever. The Weather service and Open-Meteo may take a while for long periods.
+GATEKEEPER_TIMEOUT_SECONDS = 30
+WEATHER_SERVICE_TIMEOUT_SECONDS = 60
+OPEN_METEO_TIMEOUT_SECONDS = 60

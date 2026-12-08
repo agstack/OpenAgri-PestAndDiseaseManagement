@@ -19,20 +19,20 @@ def fetch_parcel_lat_lon(
     try:
         if parcel["location"]["lat"] and parcel["location"]["long"]:
             return parcel["location"]["lat"], parcel["location"]["long"]
-    except Exception as e:
+    except (KeyError, TypeError) as e:
         raise HTTPException(
             status_code=400,
             detail=f"Error, unexpected response from FC, original error: {e}"
-        )
+        ) from e
 
     # if (lat,long) is set to (None,None) then calculate the centroid from the WKT object and use that as
     try:
         wkt_polygon = parcel["hasGeometry"]["asWKT"]
-    except Exception as e:
+    except (KeyError, TypeError) as e:
         raise HTTPException(
             status_code=400,
             detail=f"Error, missing location information for parcel, original error: {e}"
-        )
+        ) from e
 
     # Parse the POLYGON(...) object
     try:
@@ -41,7 +41,7 @@ def fetch_parcel_lat_lon(
         raise HTTPException(
             status_code=400,
             detail="Error during WKT parsing, provided WKT format has issues: {}".format(se)
-        )
+        ) from se
 
     # WKT (and Farm Calendar's parcel boundaries) list longitude first: x is the longitude, y the latitude.
     c_latitude = base_geometry.centroid.y

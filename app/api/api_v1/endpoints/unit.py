@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -12,7 +11,7 @@ router = APIRouter()
 @router.post("/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def create_unit(
         unit_in: UnitCreate,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Creates a user defined unit
@@ -26,14 +25,15 @@ def create_unit(
             detail="That unit already exists."
         )
 
-    unit.create(db=db, obj_in=unit_in)
+    if not unit.create(db=db, obj_in=unit_in):
+        raise deps.database_error("save the unit")
 
     return Message(message="Successfully created!")
 
 
 @router.get("/", response_model=Units, dependencies=[Depends(deps.get_jwt)])
 def get_units(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Returns a list of symbols that are currently available in the system
@@ -47,7 +47,7 @@ def get_units(
 @router.delete("/", dependencies=[Depends(deps.get_jwt)])
 def delete_unit(
         unit_id: UnitDelete,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Delete a unit
@@ -61,6 +61,7 @@ def delete_unit(
             detail="Can't delete a unit that doesn't exist."
         )
 
-    unit.remove(db=db, id=unit_id.id)
+    if not unit.remove(db=db, id=unit_id.id):
+        raise deps.database_error("delete the unit")
 
     return Message(message="Successfully removed unit!")

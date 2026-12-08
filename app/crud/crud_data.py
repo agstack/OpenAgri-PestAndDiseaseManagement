@@ -1,6 +1,5 @@
 import datetime
 from typing import List, Optional
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from crud.base import CRUDBase
 from models import Data
@@ -16,10 +15,7 @@ class CrudData(CRUDBase[Data, CreateData, dict]):
         data_model = [Data(**x.model_dump(), parcel_id=parcel_id) for x in list_of_data]
 
         db.add_all(data_model)
-        try:
-            db.commit()
-        except SQLAlchemyError:
-            db.rollback()
+        if not self._commit(db, "save"):
             return None
 
         return data_model

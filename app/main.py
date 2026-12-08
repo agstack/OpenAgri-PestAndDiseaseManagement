@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(fa: FastAPI):
+async def lifespan(_app: FastAPI):
     if settings.DISABLE_AUTH:
         logger.warning("DISABLE_AUTH=True — all authentication is disabled. Do not use in production.")
     init_db()

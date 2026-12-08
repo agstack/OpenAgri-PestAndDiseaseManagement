@@ -8,16 +8,30 @@ from retry_requests import retry
 from sqlalchemy.orm import Session
 
 import crud
+from core.config import OPEN_METEO_TIMEOUT_SECONDS
 from models import Data, Parcel
 from schemas import NewCreateData
+
+
+class _TimedCachedSession(requests_cache.CachedSession):
+    """The on-disk request cache, with a time limit on every call that goes out."""
+
+    def request(self, *args, **kwargs):
+        kwargs.setdefault("timeout", OPEN_METEO_TIMEOUT_SECONDS)
+        return super().request(*args, **kwargs)
+
+
+def open_meteo_client(expire_after: int, retries: int = 5) -> openmeteo_requests.Client:
+    """An Open-Meteo client that caches answers in .cache for expire_after seconds (-1: for good), asks again
+    up to `retries` times after a failure, and gives up on a call after OPEN_METEO_TIMEOUT_SECONDS."""
+    session = _TimedCachedSession(".cache", expire_after=expire_after)
+    return openmeteo_requests.Client(session=retry(session, retries=retries, backoff_factor=0.2))
 
 
 def fetch_historical_data_for_parcel(db: Session, parcel: Parcel):
 
     # Set up the Open-Meteo API client with cache and retry on error
-    cache_session = requests_cache.CachedSession('.cache', expire_after=-1)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=-1)
 
     url = "https://archive-api.open-meteo.com/v1/archive"
     params = {
@@ -99,9 +113,7 @@ def fetch_forecast_data_for_parcel(
     past_days: int,
     forecast_days: int,
 ):
-    cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=3600)
 
     url = "https://api.open-meteo.com/v1/forecast"
 
@@ -189,9 +201,11 @@ def fetch_archive_hourly_for_range(
                    otherwise add another entry to the cache file.
     """
     fields        = hourly_fields or _FULL_HOURLY_FIELDS
-    session       = requests_cache.CachedSession(".cache", expire_after=-1) if disk_cache else None
-    retry_session = retry(session, retries=5, backoff_factor=0.2)
-    openmeteo     = openmeteo_requests.Client(session=retry_session)
+    if disk_cache:
+        openmeteo = open_meteo_client(expire_after=-1)
+    else:
+        # retry_requests' own session, which gives up on a call after 5 seconds
+        openmeteo = openmeteo_requests.Client(session=retry(None, retries=5, backoff_factor=0.2))
 
     try:
         responses = openmeteo.weather_api(
@@ -229,9 +243,7 @@ def fetch_forecast_hourly_for_range(
     forecast_days = max(1, (end_date - today).days + 1)  # forecast_days is 1-based and required
     fields       = hourly_fields or _FULL_HOURLY_FIELDS
 
-    cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo     = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=3600)
 
     try:
         responses = openmeteo.weather_api(

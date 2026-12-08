@@ -21,9 +21,9 @@ class CrudUser(CRUDBase[User, UserCreate, UserUpdate]):
             return None
         return user_db
 
-    def create(self, db: Session, obj_in: UserCreate, **kwargs) -> User:
+    def create(self, db: Session, obj_in: UserCreate) -> Optional[User]:
         obj_in.password = get_password_hash(obj_in.password)
-        return super().create(db=db, obj_in=obj_in, **kwargs)
+        return super().create(db=db, obj_in=obj_in)
 
 
 user = CrudUser(User)

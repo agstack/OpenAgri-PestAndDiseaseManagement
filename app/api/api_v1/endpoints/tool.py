@@ -1,7 +1,7 @@
+from typing import Annotated
 import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import utils
 from api import deps
@@ -17,8 +17,8 @@ def calculate_risk_index_verbose(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
     """
     Calculates the risk index for some parcel x, a period of time (i.e. 2025-01-01 -> 2025-01-31) and a pest model.
@@ -62,8 +62,8 @@ def calculate_risk_index_high(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
     """
     Calculates the risk index for some parcel x, a period of time (i.e. 2025-01-01 -> 2025-01-31) and a pest model.
@@ -110,8 +110,8 @@ def calculate_gdd(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
     """
     Calculates and returns GDD for pest in parcel and date interval
