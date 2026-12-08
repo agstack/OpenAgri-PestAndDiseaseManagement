@@ -1,3 +1,5 @@
+"""The nightly job that stores the last day's weather from Open-Meteo for the service's own parcels."""
+
 import logging
 from datetime import timedelta, datetime
 
@@ -13,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 def get_open_meteo_data():
+    """Fetches the last day of hourly weather for every parcel and stores what isn't stored yet.
+
+    Runs at 00:05 (see main.py); a failure is logged and the next run tries again.
+    """
     # DB Session
     session = db.session.SessionLocal()
 
@@ -79,7 +85,8 @@ def get_open_meteo_data():
             hourly_dataframe = hourly_dataframe[(hourly_dataframe["date"] < datetime.today()) & (
                     hourly_dataframe["date"] >= (datetime.today() - timedelta(days=1)))]
 
-            # The api has provided 0 weather datapoints, for some reason, for this parcel, continue as usual for the rest
+            # The api has provided 0 weather datapoints, for some reason, for this parcel, continue as usual for the
+            # rest
             if hourly_dataframe.shape[0] == 0:
                 continue
 

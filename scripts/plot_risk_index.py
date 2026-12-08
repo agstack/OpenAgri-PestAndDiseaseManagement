@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-risk_plot.py
-Parse risk-index JSON-LD and plot (date, risk) with point labels.
-"""
+"""risk_plot.py Parse risk-index JSON-LD and plot (date, risk) with point labels."""
 
 import json
 from datetime import datetime
@@ -48,7 +45,8 @@ def extract_risk_series(jsonld: Dict[str, Any]) -> List[Dict[str, Any]]:
         if not isinstance(node, dict):
             continue
         t = node.get("@type")
-        if (isinstance(t, str) and t == "ObservationCollection") or (isinstance(t, list) and "ObservationCollection" in t):
+        if ((isinstance(t, str) and t == "ObservationCollection")
+                or (isinstance(t, list) and "ObservationCollection" in t)):
             members = node.get("hasMember", [])
             if isinstance(members, dict):
                 members = [members]
@@ -71,6 +69,7 @@ def extract_risk_series(jsonld: Dict[str, Any]) -> List[Dict[str, Any]]:
     return series
 
 def plot_series(series: List[Dict[str, Any]], outfile: str = "risk_index.png"):
+    """Plots the risk levels over time and saves the chart to `outfile`."""
     import matplotlib.pyplot as plt  # lazy import to keep script light if plotting is not needed
     if not series:
         print("No data to plot.")

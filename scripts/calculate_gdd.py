@@ -15,7 +15,7 @@ Examples:
     --base-url https://pdm.test.horizon-openagri.eu \
     --token YOUR_BEARER_TOKEN \
     --parcel-name "Parcel 1" \
-    --wkt "POLYGON((23.90788293506056 37.98810424577469,23.907381957300185 37.988277198315174,23.90688901661618 37.988336255186866,23.906776497547003 37.98810002741493,23.907880256035103 37.987969258142684,23.90788293506056 37.98810424577469))" \
+    --wkt "POLYGON((23.9079 37.9881,23.9074 37.9883,23.9069 37.9883,23.9068 37.9881,23.9079 37.9880,23.9079 37.9881))" \
     --disease-json ./colorado_potato_beetle.json \
     --from-date 2024-03-01 \
     --to-date 2024-09-30 \
@@ -74,9 +74,8 @@ def create_parcel(base_url: str, token: str, name: str, wkt_polygon: str) -> Dic
 
 
 def create_disease(base_url: str, token: str, disease_model: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    POST /api/v1/disease/
-    Body: disease_model dict from file.
+    """POST /api/v1/disease/ Body: disease_model dict from file.
+
     Returns the created disease model (expects an 'id' field).
     """
     url = f"{base_url.rstrip('/')}/api/v1/disease/"
@@ -302,7 +301,10 @@ def plot_gdd(series: List[Dict[str, Any]], outfile: str = "gdd_plot.png") -> Non
 # Main
 # -----------------------------
 def main():
-    parser = argparse.ArgumentParser(description="Upload parcel + disease model, then calculate and (optionally) plot GDD.")
+    """Runs the example from the command line (see --help)."""
+    parser = argparse.ArgumentParser(
+        description="Upload parcel + disease model, then calculate and (optionally) plot GDD."
+    )
     parser.add_argument("--base-url", required=True, help="Base URL, e.g. https://pdm.test.horizon-openagri.eu")
     parser.add_argument("--token", required=True, help="Bearer token for authentication")
     parser.add_argument("--parcel-name", required=True, help="Parcel name to create")

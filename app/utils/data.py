@@ -1,3 +1,5 @@
+"""Weather from Open-Meteo for the service's parcels: fetching, converting to tables, and storing without duplicates."""
+
 import datetime
 from datetime import timedelta
 
@@ -17,6 +19,7 @@ class _TimedCachedSession(requests_cache.CachedSession):
     """The on-disk request cache, with a time limit on every call that goes out."""
 
     def request(self, *args, **kwargs):
+        """Sends the request with the Open-Meteo time limit unless the caller gives another."""
         kwargs.setdefault("timeout", OPEN_METEO_TIMEOUT_SECONDS)
         return super().request(*args, **kwargs)
 
@@ -30,6 +33,7 @@ def open_meteo_client(expire_after: int, retries: int = 5) -> openmeteo_requests
 
 def fetch_historical_data_for_parcel(db: Session, parcel: Parcel):
 
+    """Stores the parcel's hourly weather of the past year (up to two days ago) from the Open-Meteo archive."""
     # Set up the Open-Meteo API client with cache and retry on error
     openmeteo = open_meteo_client(expire_after=-1)
 
@@ -113,6 +117,7 @@ def fetch_forecast_data_for_parcel(
     past_days: int,
     forecast_days: int,
 ):
+    """Open-Meteo's hourly forecast (with past days) of the given variables as a table, one column per variable."""
     openmeteo = open_meteo_client(expire_after=3600)
 
     url = "https://api.open-meteo.com/v1/forecast"
@@ -273,8 +278,10 @@ def _dedupe_and_store_hourly(
     from_date: datetime.date,
     to_date:   datetime.date,
 ) -> int:
-    """Insert hourly rows for the parcel, skipping any that already exist for
-    the same (date, time). Returns the count of rows inserted."""
+    """Insert hourly rows for the parcel, skipping any that already exist for the same (date, time).
+
+    Returns the count of rows inserted.
+    """
     if hourly_df.empty:
         return 0
 

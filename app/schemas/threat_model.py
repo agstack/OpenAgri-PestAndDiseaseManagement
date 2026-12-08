@@ -1,3 +1,5 @@
+"""Schemas of risk models (threat models): the fuzzy rules, the biological parameters and their limits."""
+
 import math
 from typing import Annotated, List, Optional
 from enum import Enum
@@ -8,10 +10,10 @@ from utils.threat_model_warnings import collect_warnings
 
 
 def _nan_as_text(value):
-    """
-    For mode="before" validators on numbers of models with allow_inf_nan=False. NaN and infinity, which
-    Python's JSON reader accepts, are handed on as text ("nan", "inf"): they are still refused ("Input
-    should be a finite number"), but the 422 answer, which repeats the input, can be written as JSON.
+    """For mode="before" validators on numbers of models with allow_inf_nan=False.
+
+    NaN and infinity, which Python's JSON reader accepts, are handed on as text ("nan", "inf"): they are still refused
+    ("Input should be a finite number"), but the 422 answer, which repeats the input, can be written as JSON.
     """
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
@@ -30,6 +32,7 @@ ThreatModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_le
 
 
 class RiskLevel(str, Enum):
+    """The risk level a fuzzy rule gives."""
     low      = "low"
     moderate = "moderate"
     high     = "high"
@@ -37,6 +40,9 @@ class RiskLevel(str, Enum):
 
 
 class FuzzyRule(BaseModel):
+    """A fuzzy rule: the humidity and temperature ranges and the least rain (over 3 days) in which the
+    pest's risk reaches the rule's level.
+    """
     hum_lo:     float = Field(0.0,   ge=0.0,   le=100.0)
     hum_hi:     float = Field(100.0, ge=0.0,   le=100.0)
     temp_lo:    float = Field(-999.0)
@@ -47,12 +53,14 @@ class FuzzyRule(BaseModel):
 
     @model_validator(mode="after")
     def hum_range_valid(self) -> "FuzzyRule":
+        """The humidity range must run from low to high."""
         if self.hum_lo > self.hum_hi:
             raise ValueError("hum_lo must be <= hum_hi")
         return self
 
     @model_validator(mode="after")
     def temp_range_valid(self) -> "FuzzyRule":
+        """The temperature range must run from low to high."""
         if self.temp_lo > self.temp_hi:
             raise ValueError("temp_lo must be <= temp_hi")
         return self
@@ -71,10 +79,10 @@ BIO_PARAM_ORDER = (
 
 
 class BioParams(BaseModel):
-    """
-    Temperatures (°C) may be any number. Hours, streaks, phenology fractions and growing degree-days
-    can't be negative, and a streak is a whole number of days. A whole definition is replaced on update,
-    so these checks always see every value that will be stored.
+    """Temperatures (°C) may be any number.
+
+    Hours, streaks, phenology fractions and growing degree-days can't be negative, and a streak is a whole number of
+    days. A whole definition is replaced on update, so these checks always see every value that will be stored.
     """
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -96,6 +104,7 @@ class BioParams(BaseModel):
 
     @model_validator(mode="after")
     def ranges_run_from_low_to_high(self) -> "BioParams":
+        """Each pair in BIO_PARAM_ORDER must run from low to high when both are given."""
         problems = [
             f"{high} ({getattr(self, high)}) can't be lower than {low} ({getattr(self, low)})"
             for low, high in BIO_PARAM_ORDER
@@ -108,11 +117,13 @@ class BioParams(BaseModel):
 
 
 class ThreatModelDefinition(BaseModel):
+    """A risk model's biological parameters and at least one fuzzy rule."""
     bio_params:  BioParams
     fuzzy_rules: List[FuzzyRule] = Field(..., min_length=1)
 
 
 class ThreatModelCreate(BaseModel):
+    """A new risk model of a pest on a crop."""
     scientific_name: ThreatModelName
     common_name:     ThreatModelName
     label:           Optional[str] = Field(None, max_length=50)
@@ -124,9 +135,9 @@ class ThreatModelCreate(BaseModel):
 
 
 class ThreatModelUpdate(BaseModel):
-    """
-    Only the fields sent are changed; a definition sent replaces the stored one as a whole. The
-    endpoint checks that a changed crop_id names a crop that exists.
+    """Only the fields sent are changed; a definition sent replaces the stored one as a whole.
+
+    The endpoint checks that a changed crop_id names a crop that exists.
     """
     scientific_name: Optional[ThreatModelName] = None
     common_name:     Optional[ThreatModelName] = None
@@ -140,6 +151,7 @@ class ThreatModelUpdate(BaseModel):
     @field_validator("scientific_name", "common_name", "definition", "crop_id")
     @classmethod
     def not_null(cls, value):
+        """Refuses null for the fields that can be left out but not emptied."""
         # Leaving a field out keeps it; null would empty a column that must have a value.
         if value is None:
             raise ValueError("can be left out but not set to null")
@@ -147,6 +159,7 @@ class ThreatModelUpdate(BaseModel):
 
 
 class ThreatModelDB(BaseModel):
+    """A stored risk model, with warnings about a definition that can't tell weather apart."""
     model_config = ConfigDict(from_attributes=True)
 
     id:              UUID4
@@ -160,6 +173,7 @@ class ThreatModelDB(BaseModel):
 
     @model_validator(mode="after")
     def populate_warnings(self) -> "ThreatModelDB":
+        """Adds the warnings of collect_warnings for the stored definition."""
         if isinstance(self.definition, dict):
             self.warnings = collect_warnings(self.definition)
         return self

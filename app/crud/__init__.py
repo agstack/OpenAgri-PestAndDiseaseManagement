@@ -1,3 +1,5 @@
+"""Database operations, one object per model (crud.parcel, crud.threat_model and so on)."""
+
 from .crud_user import user
 from .crud_unit import unit
 from .crud_operator import operator

@@ -1,3 +1,5 @@
+"""Puts the endpoint routers together under their prefixes."""
+
 from fastapi import APIRouter
 from .endpoints import login, user, data, rule, unit, operator, tool, pest_model, parcel, disease, model
 from .endpoints import crop, threat_model, fuzzy_risk

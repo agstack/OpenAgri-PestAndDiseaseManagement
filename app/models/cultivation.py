@@ -1,3 +1,5 @@
+"""Cultivations a pest model applies to."""
+
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -12,6 +14,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Cultivation(Base):
+    """The name of a cultivation a pest model of the risk index applies to."""
     __tablename__ = "cultivation"
 
     id = Column(UUID(as_uuid=True), primary_key=True, unique=True, nullable=False, default=uuid4)

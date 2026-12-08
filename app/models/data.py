@@ -1,3 +1,5 @@
+"""Hourly weather data stored for the service's own parcels."""
+
 from typing import TYPE_CHECKING
 from sqlalchemy import Column, Integer, Date, Time, String, Float, ForeignKey
 from sqlalchemy.orm import Mapped, relationship
@@ -10,6 +12,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Data(Base):
+    """One hourly weather reading of a parcel (units in each column's info)."""
     __tablename__ = 'data'
     id = Column(Integer, primary_key=True, unique=True, nullable=False)
 

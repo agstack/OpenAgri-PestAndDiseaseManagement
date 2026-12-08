@@ -1,3 +1,7 @@
+"""What endpoints depend on: a database session, the checked access token, and checks on how the service
+is installed (with GateKeeper, without it, or offline).
+"""
+
 from typing import Annotated, Generator
 
 from fastapi import Depends, HTTPException
@@ -16,6 +20,7 @@ reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/login/access-token/", a
 
 
 def get_db() -> Generator:
+    """A database session for one request, closed afterwards."""
     db = SessionLocal()
     try:
         yield db
@@ -38,6 +43,11 @@ def get_jwt(
         token: Annotated[str, Depends(reusable_oauth2)],
         db: DbSession
 ):
+    """The request's access token, after checking it.
+
+    With GateKeeper, GateKeeper checks it; otherwise it must be one of this service's tokens for an existing
+    user. 403 without a token, 400 for a token that isn't valid. With DISABLE_AUTH nothing is checked.
+    """
     if settings.DISABLE_AUTH:
         return "disabled"
     if not token:
@@ -71,6 +81,7 @@ AccessToken = Annotated[str, Depends(get_jwt)]
 def get_refresh_token(
         refresh_token: str = None
 ):
+    """The refresh token from the query, checked by GateKeeper when it is used; 401 without one."""
     if settings.DISABLE_AUTH:
         return "disabled"
     if not refresh_token:
@@ -96,6 +107,7 @@ def get_current_user(
         db: DbSession
 ) -> User:
 
+    """The signed-in user of this service's own accounts; 400 when the token's user doesn't exist."""
     if settings.DISABLE_AUTH:
         return User(email="admin@local")
 
@@ -113,6 +125,7 @@ def get_current_user(
 
 
 def is_using_gatekeeper():
+    """400 unless the service runs with GateKeeper."""
     if not settings.USING_GATEKEEPER:
         raise HTTPException(
             status_code=400,
@@ -121,6 +134,7 @@ def is_using_gatekeeper():
 
 
 def is_not_using_gatekeeper():
+    """400 when the service runs with GateKeeper."""
     if settings.USING_GATEKEEPER:
         raise HTTPException(
             status_code=400,
@@ -129,6 +143,7 @@ def is_not_using_gatekeeper():
 
 
 def is_offline_deployment():
+    """403 unless the service is installed for offline use (OFFLINE_DEPLOYMENT)."""
     if not settings.OFFLINE_DEPLOYMENT:
         raise HTTPException(
             status_code=403,

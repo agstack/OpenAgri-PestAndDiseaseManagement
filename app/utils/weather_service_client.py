@@ -1,3 +1,5 @@
+"""The client for calling the Weather service directly, without GateKeeper (offline installations)."""
+
 import logging
 
 import requests
@@ -75,6 +77,7 @@ class WeatherServiceClient:
         variables: list,
         radius_km: int = 10,
     ) -> dict:
+        """Hourly past weather for a location and period."""
         return self._post(
             "/api/v1/history/hourly/",
             {
@@ -96,6 +99,7 @@ class WeatherServiceClient:
         variables: list,
         radius_km: int = 10,
     ) -> dict:
+        """Daily past weather for a location and period."""
         return self._post(
             "/api/v1/history/daily/",
             {
@@ -114,6 +118,7 @@ class WeatherServiceClient:
         lon: float,
         days: int = 5,
     ) -> dict:
+        """The hourly forecast for a location, `days` ahead."""
         return self._get(
             "/api/v1/forecast/hourly/",
             {"lat": lat, "lon": lon, "days": days},

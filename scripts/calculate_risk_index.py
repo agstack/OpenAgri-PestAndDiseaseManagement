@@ -60,14 +60,15 @@ def parse_iso(s: str) -> datetime:
 
 # ---------- API wrappers ----------
 def upload_pest_models_excel(base_url: str, token: str, excel_path: str) -> Dict[str, Any]:
-    """
-    Upload pest-model Excel via multipart/form-data.
+    """Upload pest-model Excel via multipart/form-data.
+
     POST /api/v1/pest-model/upload-excel/
     """
     url = f"{base_url.rstrip('/')}/api/v1/pest-model/upload-excel/"
     with open(excel_path, "rb") as f:
         files = {"file": (excel_path, f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
-        resp = requests.post(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"}, files=files, timeout=120)
+        resp = requests.post(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                             files=files, timeout=120)
     try:
         data = resp.json()
     except Exception:
@@ -78,10 +79,7 @@ def upload_pest_models_excel(base_url: str, token: str, excel_path: str) -> Dict
 
 
 def list_pest_models(base_url: str, token: str) -> List[Dict[str, Any]]:
-    """
-    GET /api/v1/pest-model/
-    Returns list of models.
-    """
+    """GET /api/v1/pest-model/ Returns list of models."""
     url = f"{base_url.rstrip('/')}/api/v1/pest-model/"
     resp = requests.get(url, headers=headers(token), timeout=60)
     try:
@@ -99,10 +97,7 @@ def list_pest_models(base_url: str, token: str) -> List[Dict[str, Any]]:
 
 
 def list_parcels(base_url: str, token: str) -> List[Dict[str, Any]]:
-    """
-    GET /api/v1/parcel/
-    Returns list of parcels.
-    """
+    """GET /api/v1/parcel/ Returns list of parcels."""
     url = f"{base_url.rstrip('/')}/api/v1/parcel/"
     resp = requests.get(url, headers=headers(token), timeout=60)
     try:
@@ -125,7 +120,8 @@ def create_parcel_from_wkt(base_url: str, token: str, name: str, wkt_polygon: st
     """
     url = f"{base_url.rstrip('/')}/api/v1/parcel/wkt-format/"
     body = {"name": name, "wkt_polygon": wkt_polygon}
-    resp = requests.post(url, headers={**headers(token), "Content-Type": "application/json"}, data=json.dumps(body), timeout=60)
+    resp = requests.post(url, headers={**headers(token), "Content-Type": "application/json"}, data=json.dumps(body),
+                         timeout=60)
     try:
         data = resp.json()
     except Exception:
@@ -146,7 +142,8 @@ def calculate_risk_index(
     """
     GET /api/v1/tool/calculate-risk-index/weather/{parcel_id}/model/{model_ids}/verbose/{from_date}/from/{to_date}/to/
     """
-    path = f"/api/v1/tool/calculate-risk-index/weather/{parcel_id}/model/{model_id}/verbose/{from_date}/from/{to_date}/to/"
+    path = (f"/api/v1/tool/calculate-risk-index/weather/{parcel_id}/model/{model_id}/verbose/"
+            f"{from_date}/from/{to_date}/to/")
     url = f"{base_url.rstrip('/')}{path}"
     resp = requests.get(url, headers={**headers(token), "Accept": "application/ld+json"}, timeout=120)
     try:
@@ -177,7 +174,8 @@ def extract_risk_series(jsonld: Dict[str, Any]) -> List[Dict[str, Any]]:
     series: List[Dict[str, Any]] = []
     for node in flat_nodes:
         t = node.get("@type")
-        if (isinstance(t, str) and t == "ObservationCollection") or (isinstance(t, list) and "ObservationCollection" in t):
+        if ((isinstance(t, str) and t == "ObservationCollection")
+                or (isinstance(t, list) and "ObservationCollection" in t)):
             members = node.get("hasMember", [])
             if isinstance(members, dict):
                 members = [members]
@@ -241,7 +239,10 @@ def plot_risk_series(series: List[Dict[str, Any]], outfile: str = "risk_index.pn
 
 # ---------- Main flow ----------
 def main():
-    parser = argparse.ArgumentParser(description="Upload (optional) pest models, pick first model and parcel, calculate risk index, plot results.")
+    """Runs the example from the command line (see --help)."""
+    parser = argparse.ArgumentParser(
+        description="Upload (optional) pest models, pick first model and parcel, calculate risk index, plot results."
+    )
     parser.add_argument("--base-url", required=True, help="Service base URL, e.g., https://pdm.test.horizon-openagri.eu")
     parser.add_argument("--token", required=True, help="JWT Bearer token")
     parser.add_argument("--from-date", required=True, help="From date (YYYY-MM-DD or ISO-8601)")

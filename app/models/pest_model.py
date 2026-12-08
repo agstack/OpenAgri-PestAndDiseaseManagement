@@ -1,3 +1,5 @@
+"""Pest models of the rule-based risk index."""
+
 from typing import TYPE_CHECKING, List
 
 from sqlalchemy import Column, String
@@ -12,6 +14,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
     from models.rule import Rule
 
 class PestModel(Base):
+    """A pest model: its rules give the risk index, its cultivations say what it applies to."""
     __tablename__ = "pest"
 
     id = Column(UUID(as_uuid=True), primary_key=True, unique=True, nullable=False, default=uuid4)

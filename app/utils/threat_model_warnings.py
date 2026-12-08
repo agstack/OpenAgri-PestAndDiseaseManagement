@@ -1,3 +1,5 @@
+"""Warnings about risk models that can't tell one day's weather from another's."""
+
 from typing import List
 
 _OPTIONAL_BIO_KEYS = [
@@ -11,6 +13,9 @@ _OPTIONAL_BIO_KEYS = [
 
 
 def collect_warnings(definition: dict) -> List[str]:
+    """Warnings for a definition whose rules all match any weather, or that has no biological parameters
+    (so the lethal-temperature, phenology and leaf-wetness limits are off).
+    """
     warns: List[str] = []
     rules = definition.get("fuzzy_rules", []) if isinstance(definition, dict) else []
     bio   = (definition.get("bio_params") or {}) if isinstance(definition, dict) else {}

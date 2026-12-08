@@ -1,3 +1,5 @@
+"""Signing in and out: with the service's own accounts, or through GateKeeper when it is used."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -64,7 +66,9 @@ def login_access_token(
     return response_token
 
 
-@router.post("/logout/", response_model=Message, dependencies=[Depends(deps.is_using_gatekeeper), Depends(deps.get_jwt)])
+@router.post(
+    "/logout/", response_model=Message, dependencies=[Depends(deps.is_using_gatekeeper), Depends(deps.get_jwt)]
+)
 def logout(
         refresh_token: Annotated[str, Depends(deps.get_refresh_token)]
 ) -> Message:

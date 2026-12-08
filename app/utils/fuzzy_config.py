@@ -1,5 +1,5 @@
-"""
-Fuzzy risk engine constants.
+"""Fuzzy risk engine constants.
+
 GDD_RESET_MONTH lives in core.config.Settings so it is env-configurable.
 """
 

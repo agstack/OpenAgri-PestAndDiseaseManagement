@@ -1,3 +1,5 @@
+"""Growing-degree-day stages of a pest."""
+
 from typing import TYPE_CHECKING
 from sqlalchemy import Integer, Column, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -9,6 +11,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class GDDInterval(Base):
+    """A stage of a pest's development: from `start` up to (not including) `end` accumulated degree days."""
     __tablename__ = "gddinterval"
     id = Column(Integer, primary_key=True, unique=True, nullable=False)
 

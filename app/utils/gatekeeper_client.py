@@ -1,3 +1,7 @@
+"""The client for GateKeeper: sign-in, tokens, registration, and Farm Calendar and Weather service data
+through GateKeeper's proxy.
+"""
+
 import logging
 from typing import Optional
 
@@ -45,6 +49,7 @@ class GatekeeperClient:
     # ── auth ─────────────────────────────────────────────────────────────────
 
     def login(self, username: str, password: str) -> dict:
+        """GateKeeper's answer to signing in (the access and refresh tokens); 400 when refused."""
         response = self._post("/api/login/", {"username": username, "password": password})
         if response.status_code == 401:
             raise HTTPException(
@@ -59,6 +64,7 @@ class GatekeeperClient:
         return response.json()
 
     def logout(self, refresh_token: str) -> None:
+        """Signs out with the refresh token; 400 when GateKeeper refuses."""
         response = self._post("/api/logout/", {"refresh": refresh_token})
         if response.status_code == 400:
             raise HTTPException(status_code=400, detail="Error, missing refresh token")
@@ -66,6 +72,7 @@ class GatekeeperClient:
             raise HTTPException(status_code=400, detail="Error, gatekeeper returned a 500!")
 
     def validate_token(self, token: str, token_type: str) -> bool:
+        """Whether GateKeeper accepts the token; 400 when it is missing or GateKeeper fails."""
         response = self._post("/api/validate_token/", {"token": token, "token_type": token_type})
         if response.status_code == 400:
             response_json = response.json()
@@ -77,16 +84,19 @@ class GatekeeperClient:
         return True
 
     def register_user(self, username: str, email: str, password: str) -> None:
+        """Registers a new account at GateKeeper; 400 when GateKeeper refuses."""
         response = self._post("/api/register/", {"username": username, "email": email, "password": password})
         if response.status_code // 100 != 2:
             raise HTTPException(status_code=400, detail="Error, gatekeeper raise issue with request.")
 
     def register_service(self, access_token: str, payload: dict) -> requests.Response:
+        """Registers one endpoint of this service with GateKeeper and returns GateKeeper's answer."""
         return self._post("/api/register_service/", payload, access_token=access_token)
 
     # ── proxied resources ─────────────────────────────────────────────────────
 
     def get_parcel(self, access_token: str, parcel_id: str) -> Optional[dict]:
+        """The Farm Calendar parcel with this id, or None when it doesn't exist."""
         response = self._get(
             "/api/proxy/farmcalendar/api/v1/FarmParcels/{}/?format=json".format(parcel_id),
             access_token=access_token,
@@ -106,6 +116,7 @@ class GatekeeperClient:
         radius_km: int = 10,
         how_often: str = "daily",
     ) -> dict:
+        """Past weather of the Weather service for a location and period, daily or hourly; 400 when it fails."""
         response = self._post(
             "/api/proxy/weather_data/api/v1/history/{}/".format(how_often),
             {
@@ -141,6 +152,7 @@ class GatekeeperClient:
         lat: float,
         lon: float,
     ) -> dict:
+        """The Weather service's 5-day forecast for a location; 400 when it fails."""
         response = self._get(
             "/api/proxy/weather_data/api/data/forecast5/",
             access_token=access_token,

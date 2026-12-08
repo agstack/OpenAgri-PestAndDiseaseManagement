@@ -1,3 +1,5 @@
+"""Schemas of pests and diseases and their growing-degree-day stages, with the limits on their values."""
+
 import datetime
 import re
 from typing import Annotated, Optional, List
@@ -38,6 +40,7 @@ EppoCode = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidat
 
 
 class CreateDisease(BaseModel):
+    """A pest as saved, without its stages."""
     name: str
     eppo_code: str
     base_gdd: int
@@ -45,6 +48,7 @@ class CreateDisease(BaseModel):
 
 
 class GDDIntervalDB(BaseModel):
+    """A stored GDD stage."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -54,6 +58,7 @@ class GDDIntervalDB(BaseModel):
 
 
 class DiseaseDB(BaseModel):
+    """A stored pest with its GDD stages."""
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID4
@@ -65,6 +70,7 @@ class DiseaseDB(BaseModel):
 
 
 class ListDisease(BaseModel):
+    """A list of pests."""
     diseases: List[DiseaseDB]
 
 
@@ -75,16 +81,19 @@ class _GDDBounds(BaseModel):
 
     @model_validator(mode="after")
     def end_after_start(self):
+        """A stage must end after it starts."""
         if self.end <= self.start:
             raise ValueError(f"end ({self.end}) must be greater than start ({self.start})")
         return self
 
 
 class GDDIntervalInput(_GDDBounds):
+    """A GDD stage of a new pest."""
     pass
 
 
 class InputDisease(BaseModel):
+    """A new pest: name, EPPO code, base temperature, optional description, and at least one GDD stage."""
     name: FilledText
     eppo_code: EppoCode
     base_gdd: int = Field(ge=MIN_BASE_TEMPERATURE, le=MAX_BASE_TEMPERATURE)
@@ -93,6 +102,7 @@ class InputDisease(BaseModel):
 
 
 class GDDResponseChunk(BaseModel):
+    """One day of a GDD calculation: the day's degree days, the total so far and the stage reached."""
     date: datetime.date
     gdd_value: int
     accumulated_gdd: int
@@ -100,6 +110,7 @@ class GDDResponseChunk(BaseModel):
 
 
 class DiseaseModel(BaseModel):
+    """A pest with its stages and its calculated degree days."""
     name: str
     eppo_code: str
     base_gdd: int
@@ -109,13 +120,15 @@ class DiseaseModel(BaseModel):
 
 
 class UpdateGDDInterval(_GDDBounds):
+    """A GDD stage that replaces the stored ones."""
     pass
 
 
 class UpdateDiseaseModel(BaseModel):
-    """
-    Only the fields sent are changed. A changed EPPO code is checked by the endpoint (eppo_code_problem),
-    so a pest saved earlier with another code can still be edited while its code is kept, as in the dashboard.
+    """Only the fields sent are changed.
+
+    A changed EPPO code is checked by the endpoint (eppo_code_problem), so a pest saved earlier with another code can
+    still be edited while its code is kept, as in the dashboard.
     """
     name: FilledText | None = None
     eppo_code: FilledText | None = None
@@ -126,6 +139,7 @@ class UpdateDiseaseModel(BaseModel):
     @field_validator("name", "eppo_code", "base_gdd", "gdd_points")
     @classmethod
     def not_null(cls, value):
+        """Refuses null for the fields that can be left out but not emptied."""
         # Leaving a field out keeps it; sending null would break the NOT NULL columns.
         if value is None:
             raise ValueError("can be left out but not set to null")
@@ -133,4 +147,5 @@ class UpdateDiseaseModel(BaseModel):
 
 
 class GDDResponse(BaseModel):
+    """Degree days for each pest asked for."""
     models: List[DiseaseModel]

@@ -1,3 +1,5 @@
+"""Weather data stored for the service's own parcels: list, upload and delete."""
+
 import datetime
 from typing import List
 
@@ -16,8 +18,7 @@ router = APIRouter()
 def get_all_data(
         db: deps.DbSession
 ) -> ListData:
-    """
-    This API returns all weather data present in the db.
+    """This API returns all weather data present in the db.
 
     WARNING: WILL BE SLOWER AS MORE DATA IS ACCRUED OVER TIME
     """
@@ -36,8 +37,7 @@ def get_data_for_parcel(
         skip: int = 0,
         limit: int = 500
 ) -> ListData:
-    """
-    This API returns weather data for a date interval, for some parcel.
+    """This API returns weather data for a date interval, for some parcel.
 
     Results are paginated (default page size 500, ordered by date/time) to
     avoid returning an unbounded number of rows in a single response.
@@ -57,8 +57,7 @@ def upload_weather_data_for_parcel(
         data: List[CreateData],
         db: deps.DbSession
 ) -> Message:
-    """
-    Manually upload one or more weather data points.
+    """Manually upload one or more weather data points.
 
     Elements contain:
     [

@@ -1,3 +1,5 @@
+"""Crops of the fuzzy risk engine."""
+
 import uuid
 from typing import TYPE_CHECKING, List
 
@@ -11,6 +13,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Crop(Base):
+    """A crop; its risk models are deleted with it."""
     __tablename__ = "crop"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

@@ -1,3 +1,5 @@
+"""Accounts: registration (here, or at GateKeeper when it is used) and the signed-in user's details."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from typing import Annotated, Any
 
@@ -18,9 +20,7 @@ def register(
         user_information: UserCreate,
         db: deps.DbSession
 ) -> Message:
-    """
-    Registration API for the service.
-    """
+    """Registration API for the service."""
 
     pwd_check = settings.PASSWORD_SCHEMA_OBJ.validate(pwd=user_information.password)
     if not pwd_check:

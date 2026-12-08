@@ -1,3 +1,7 @@
+"""Risk models (threat models) of the fuzzy risk engine: create, change, delete, and import from the Excel
+rule table and from pest.json.
+"""
+
 import json
 import logging
 import math
@@ -162,6 +166,7 @@ def list_threat_models(
     db: deps.DbSession,
     crop_id: Optional[UUID] = None,
 ):
+    """All risk models, or those of one crop."""
     if crop_id:
         return crud.threat_model.get_by_crop(db=db, crop_id=crop_id)
     return crud.threat_model.get_multi(db=db)
@@ -172,6 +177,7 @@ def create_threat_model(
     tm_in: ThreatModelCreate,
     db: deps.DbSession,
 ):
+    """Adds a risk model to an existing crop (404 when the crop doesn't exist)."""
     crop = crud.crop.get(db=db, id=tm_in.crop_id)
     if not crop:
         raise HTTPException(status_code=404, detail="Crop not found")
@@ -187,9 +193,10 @@ def update_threat_model(
     tm_in: ThreatModelUpdate,
     db: deps.DbSession,
 ):
-    """
-    Changes the fields sent; a definition sent replaces the stored one. Names, crop and definition
-    can be left out but not set to null. Moving the model to another crop needs that crop to exist (404).
+    """Changes the fields sent; a definition sent replaces the stored one.
+
+    Names, crop and definition can be left out but not set to null. Moving the model to another crop needs that crop to
+    exist (404).
     """
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
@@ -207,6 +214,7 @@ def delete_threat_model(
     tm_id: UUID,
     db: deps.DbSession,
 ):
+    """Deletes a risk model; 404 when there is no such model."""
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
         raise HTTPException(status_code=404, detail="ThreatModel not found")
@@ -292,9 +300,10 @@ def _check_rule(rule: dict, problem) -> None:
 
 
 def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
-    """
-    Reads every row. Returns ({(crop, pest): [rule, ...]}, errors); each error is
-    {"row": Excel row number, "column": column name or None, "message": text}.
+    """Reads every row.
+
+    Returns ({(crop, pest): [rule, ...]}, errors); each error is {"row": Excel row number, "column": column name or
+    None, "message": text}.
     """
     cp_rules: dict[tuple, list] = defaultdict(list)
     errors: list[dict] = []

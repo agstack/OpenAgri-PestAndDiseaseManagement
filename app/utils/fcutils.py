@@ -1,3 +1,5 @@
+"""Farm Calendar parcels, read through GateKeeper."""
+
 from fastapi import HTTPException
 
 from core import settings
@@ -7,6 +9,7 @@ from shapely import wkt, errors
 
 
 def fetch_parcel_by_id(access_token: str, parcel_id: str):
+    """The Farm Calendar parcel with this id, or None when it doesn't exist."""
     client = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL))
     return client.get_parcel(access_token, parcel_id)
 
@@ -15,6 +18,10 @@ def fetch_parcel_lat_lon(
         parcel: dict
 ):
 
+    """The parcel's (latitude, longitude): its location, or else the centre of its boundary.
+
+    400 when it has neither or the boundary can't be read.
+    """
     # First check if the pair (lat,long) exists, we can use these if they do
     try:
         if parcel["location"]["lat"] and parcel["location"]["long"]:

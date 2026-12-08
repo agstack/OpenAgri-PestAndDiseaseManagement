@@ -1,5 +1,5 @@
-"""
-Fuzzy risk calculation endpoints.
+"""Fuzzy risk calculation endpoints.
+
 Replaces the rule-engine risk functions in data.py / tool.py.
 """
 
@@ -47,6 +47,7 @@ FC_HISTORICAL_MAX_DAYS = 92
 
 
 class FuzzyRiskHistoricalFcRequest(BaseModel):
+    """A Farm Calendar parcel, the risk models (all when left out) and a past period to score."""
     parcel_id:         str               # UUID string from Farm Calendar
     threat_model_ids:  Optional[List[uuid.UUID]] = None
     from_date:         datetime.date     # first day of the period
@@ -191,8 +192,7 @@ def historical_risk_fc(
     db: deps.DbSession,
     response_format: Literal["json", "json-ld"] = Query(default="json-ld", alias="format"),
 ):
-    """Fuzzy risk for a past period from observed weather (OpenMeteo archive) for a
-    Farm Calendar parcel (UUID-based).
+    """Fuzzy risk for a past period from observed weather (OpenMeteo archive) for a Farm Calendar parcel (UUID-based).
 
     Same inputs as /fc/forecast/ with from_date and to_date (to_date yesterday at the
     latest, at most FC_HISTORICAL_MAX_DAYS days) in place of days_ahead, and the same

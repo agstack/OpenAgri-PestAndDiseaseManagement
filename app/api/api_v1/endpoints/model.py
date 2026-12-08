@@ -1,3 +1,7 @@
+"""Growing degree days and the rule-based risk index for Farm Calendar parcels (through GateKeeper),
+for the service's own parcels, and for a location in an offline installation.
+"""
+
 import uuid
 from typing import Annotated, Literal
 
@@ -161,7 +165,9 @@ def calculate_risk_index_fc(
 
     lat, lon = fetch_parcel_lat_lon(parcel_fc)
 
-    variables_for_weather_data_call_openmeteo = [openmeteo_friendly_variables[var_name] for var_name in variables_for_weather_data_call]
+    variables_for_weather_data_call_openmeteo = [
+        openmeteo_friendly_variables[var_name] for var_name in variables_for_weather_data_call
+    ]
 
     # Now that we have a (lat,lon) pair, we can query the weather service for weather data
     weather_data = fetch_weather_data(
@@ -270,14 +276,15 @@ def risk_index_forecast_wd(
     db: deps.DbSession,
     formatting: Literal["JSON", "JSON-LD"] = "JSON-LD",
 ):
-    """
-    Calculates pest risk index forecast for a parcel using weather service data via gatekeeper.
+    """Calculates pest risk index forecast for a parcel using weather service data via gatekeeper.
+
     Gatekeeper only — returns 403 if USING_GATEKEEPER is disabled.
 
     Path:    model_ids         — comma-separated pest model UUIDs
     Query:   parcel_id         — UUID of the parcel to fetch location from
              formatting        — "JSON-LD" (default): ObservationCollection graph with full linked-data context
-                                 "JSON": plain summary object { result_time, models: [{ name, location, observations: [{ timestamp, risk }] }] }
+                                 "JSON": plain summary object { result_time, models: [{ name, location,
+                                 observations: [{ timestamp, risk }] }] }
     Returns: 200 with risk classifications per model per forecast timestamp
              403 if USING_GATEKEEPER is disabled
              400 if parcel does not exist, any model UUID does not exist, or weather service call fails
@@ -310,7 +317,9 @@ def risk_index_forecast_wd(
     return calculation_results
 
 
-@router.get("/{model_ids}/risk-index/forecast/weather-service/offline/", dependencies=[Depends(deps.is_offline_deployment)])
+@router.get(
+    "/{model_ids}/risk-index/forecast/weather-service/offline/", dependencies=[Depends(deps.is_offline_deployment)]
+)
 def risk_index_forecast_wd_offline(
     latitude: float,
     longitude: float,
@@ -329,7 +338,8 @@ def risk_index_forecast_wd_offline(
              longitude         — WGS-84 longitude
              past_days         — days of history to fetch (1–92, default 30)
              formatting        — "JSON-LD" (default): ObservationCollection graph with full linked-data context
-                                 "JSON": plain summary object { result_time, models: [{ name, location, observations: [{ timestamp, risk }] }] }
+                                 "JSON": plain summary object { result_time, models: [{ name, location,
+                                 observations: [{ timestamp, risk }] }] }
     Returns: 200 with risk classifications per model per hour in the requested window
              403 if OFFLINE_DEPLOYMENT is disabled
              400 if past_days out of range, any model UUID does not exist, or weather service call fails

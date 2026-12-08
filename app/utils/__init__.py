@@ -1,3 +1,7 @@
+"""Helpers of the endpoints: weather fetching, risk index, growing degree days, and the clients of
+GateKeeper and the Weather service.
+"""
+
 from .custom_schemas import *
 from .risk_index import *
 from .data import *

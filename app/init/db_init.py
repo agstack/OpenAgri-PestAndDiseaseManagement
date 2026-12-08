@@ -1,3 +1,5 @@
+"""Fills a new database with the standard units of measure and comparison operators."""
+
 import logging
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -10,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def init_units(db: Session):
+    """Adds the standard units of measure to the session."""
     db.add(Unit(name="atmospheric_temperature", symbol="celsius"))
     db.add(Unit(name="atmospheric_temperature_daily_min", symbol="celsius"))
     db.add(Unit(name="atmospheric_temperature_daily_max", symbol="celsius"))
@@ -38,6 +41,7 @@ def init_units(db: Session):
 
 
 def init_operators(db: Session):
+    """Adds the comparison operators to the session."""
     db.add(Operator(symbol=">"))
     db.add(Operator(symbol="<"))
     db.add(Operator(symbol=">="))
@@ -47,6 +51,7 @@ def init_operators(db: Session):
 
 
 def init_db():
+    """Adds the standard units and operators when the database doesn't have them yet."""
     db = SessionLocal()
     try:
         try:

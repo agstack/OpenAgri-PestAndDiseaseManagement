@@ -1,3 +1,5 @@
+"""Rules of the rule-based risk index: weather conditions that give a pest model a risk level."""
+
 from collections import Counter
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -53,7 +55,8 @@ def create_rule(
             detail="Can't have more that two condition per unit."
         )
 
-    cr = CreateRule(name=rule.name, description=rule.description, probability_value=rule.probability_value, pest_model_id=rule.pest_model_id)
+    cr = CreateRule(name=rule.name, description=rule.description, probability_value=rule.probability_value,
+                    pest_model_id=rule.pest_model_id)
     rule_db = crud.rule.create(db=db, obj_in=cr)
     if not rule_db:
         raise deps.database_error("save the rule")
@@ -69,9 +72,7 @@ def create_rule(
 def get_all_rules(
         db: deps.DbSession
 ) -> RulesDB:
-    """
-    Returns all stored rules.
-    """
+    """Returns all stored rules."""
 
     rules_db = crud.rule.get_all(db=db)
 

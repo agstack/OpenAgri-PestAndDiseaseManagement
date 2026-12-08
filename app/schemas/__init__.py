@@ -1,3 +1,5 @@
+"""Request and answer schemas of the API."""
+
 from .data import *
 from .generic import *
 from .operator import *

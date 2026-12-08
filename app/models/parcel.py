@@ -1,3 +1,5 @@
+"""The service's own parcels."""
+
 from typing import TYPE_CHECKING, List
 
 from sqlalchemy import Column, Integer, Float, String
@@ -10,6 +12,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Parcel(Base):
+    """A parcel: a name and a location; its weather data is deleted with it."""
     __tablename__ = "parcel"
     id = Column(Integer, primary_key=True, unique=True, nullable=False)
     name = Column(String, nullable=False)

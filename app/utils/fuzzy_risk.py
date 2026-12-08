@@ -170,6 +170,7 @@ def _trapezoid(x: float, a: float, b: float, c: float, d: float) -> float:
 
 
 def membership_humidity(h: float, lo: float, hi: float) -> float:
+    """How far humidity h fits the range [lo, hi], from 0 to 1, with a sloped edge on each side."""
     if lo == 0.0 and hi == 100.0:
         return 1.0
     width      = max(hi - lo, 5.0)
@@ -178,6 +179,7 @@ def membership_humidity(h: float, lo: float, hi: float) -> float:
 
 
 def membership_temp(t: float, lo: float, hi: float) -> float:
+    """How far temperature t fits the range [lo, hi], from 0 to 1, with sloped edges of at least 1.5 °C."""
     if lo <= -900 and hi >= 900:
         return 1.0
     width      = max(hi - lo, 2.0)
@@ -186,12 +188,18 @@ def membership_temp(t: float, lo: float, hi: float) -> float:
 
 
 def membership_rainfall(r_cum_3d: float, rain_min: float) -> float:
+    """How far the 3-day rain fits a rule asking for at least rain_min: full from rain_min to three times
+    it, sloping to nothing at 0.4 and 6 times it.
+    """
     if rain_min == 0.0:
         return 1.0
     return _trapezoid(r_cum_3d, rain_min * 0.4, rain_min, rain_min * 3, rain_min * 6)
 
 
 def membership_phenology(gdd_now: float, lo: float, hi: float) -> float:
+    """How far the season's degree days are inside the pest's window [lo, hi], from 0 to 1, with a margin
+    of PHENO_FUZZY_MARGIN_FRAC of its width on each side.
+    """
     width  = hi - lo
     margin = width * PHENO_FUZZY_MARGIN_FRAC
     if lo <= gdd_now <= hi:

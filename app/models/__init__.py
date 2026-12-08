@@ -1,3 +1,5 @@
+"""The database models, one table each."""
+
 from .user import User
 from .rule import Rule
 from .data import Data

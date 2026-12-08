@@ -1,3 +1,5 @@
+"""Pest models of the rule-based risk index, created one by one or from an Excel file."""
+
 from typing import Annotated
 from fastapi import APIRouter, Depends, UploadFile, File
 from api import deps

@@ -1,3 +1,5 @@
+"""Database operations on pests and diseases and their growing-degree-day stages."""
+
 import logging
 from typing import List, Dict, Any, Optional
 
@@ -14,22 +16,26 @@ logger = logging.getLogger(__name__)
 
 class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
 
+    """Pests and diseases with their GDD stages."""
     def get_all(self, db: Session):
+        """Every pest with its GDD stages."""
         response = db.query(Disease).options(joinedload(Disease.gdd_points)).all()
 
         return response
 
     def get_with_gdd_points(self, db: Session, id: Any) -> Optional[Disease]:
+        """The pest with this id and its GDD stages, or None."""
         return db.query(Disease).options(joinedload(Disease.gdd_points)).filter(Disease.id == id).first()
 
     def get_by_name(self, db: Session, name: str) -> Disease:
+        """The pest with this name, or None."""
         response = db.query(Disease).filter(Disease.name == name).first()
 
         return response
 
     def create_with_gdd_points(self, db: Session, disease_schema: CreateDisease, gdd_points: List[GDDIntervalInput]):
-        """
-        Saves the disease and its GDD points in one transaction: either all of it is saved or nothing.
+        """Saves the disease and its GDD points in one transaction: either all of it is saved or nothing.
+
         On a database error the session is rolled back and the SQLAlchemyError is raised again.
         """
         obj_in_data = jsonable_encoder(disease_schema)
@@ -53,6 +59,10 @@ class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
             db_obj: Disease,
             obj_in: UpdateDiseaseModel | Dict[str, Any]
     ) -> Optional[Any]:
+        """Changes the fields sent; GDD stages sent replace the stored ones.
+
+        One commit: on a database error nothing changes and the SQLAlchemyError is raised again.
+        """
         obj_data = jsonable_encoder(db_obj)
         if isinstance(obj_in, dict):
             update_data = obj_in

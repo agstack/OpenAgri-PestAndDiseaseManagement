@@ -1,3 +1,5 @@
+"""Pests and diseases with their growing-degree-day stages, used by the GDD calculation."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 
@@ -42,8 +44,7 @@ def create_disease(
         input_obj: InputDisease,
         db: deps.DbSession
 ) -> DiseaseDB:
-    """
-    Create a new disease with its GDD points, all in one transaction.
+    """Create a new disease with its GDD points, all in one transaction.
 
     Name, description and each GDD point's descriptor are trimmed and can't be empty; the EPPO code is
     5 or 6 capital letters or digits. GDD points: start and end between 0 and 100,000, end greater than

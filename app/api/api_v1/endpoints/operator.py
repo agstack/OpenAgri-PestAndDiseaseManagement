@@ -1,3 +1,5 @@
+"""The comparison operators (>, <, >=, <=, ==, !=) that rule conditions can use."""
+
 from fastapi import APIRouter, Depends
 
 import crud
@@ -10,9 +12,7 @@ router = APIRouter()
 def get_all_operators(
         db: deps.DbSession
 ) -> Operators:
-    """
-    Returns all operators that can be used.
-    """
+    """Returns all operators that can be used."""
 
     operators_db = crud.operator.get_all(db=db)
 

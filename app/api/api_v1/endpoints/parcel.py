@@ -1,3 +1,5 @@
+"""The service's own parcels (a name and a location); a new parcel gets a year of weather history."""
+
 from fastapi import APIRouter, Depends, HTTPException
 
 import crud
@@ -68,7 +70,9 @@ def upload_parcel_wkt(
     c_latitude = base_geometry.centroid.x
     c_longitude = base_geometry.centroid.y
 
-    parcel_db = crud.parcel.create(db=db, obj_in=CreateParcel(latitude=c_latitude, longitude=c_longitude, name=parcel_information.name))
+    parcel_db = crud.parcel.create(
+        db=db, obj_in=CreateParcel(latitude=c_latitude, longitude=c_longitude, name=parcel_information.name)
+    )
     if not parcel_db:
         raise deps.database_error("save the parcel")
 

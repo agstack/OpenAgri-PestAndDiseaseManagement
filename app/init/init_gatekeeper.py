@@ -1,3 +1,5 @@
+"""Registers the service's endpoints with GateKeeper at start-up, so GateKeeper forwards requests to them."""
+
 import datetime
 import logging
 import uuid
@@ -54,6 +56,10 @@ def _logout(client: GatekeeperClient, refresh: str) -> None:
 
 
 def register_apis_to_gatekeeper():
+    """Signs in to GateKeeper, registers every endpoint with its methods and query parameters, and signs out.
+
+    A refused sign-in, a refused endpoint or a GateKeeper that stops answering is logged; start-up goes on either way.
+    """
     client = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL))
 
     # Login

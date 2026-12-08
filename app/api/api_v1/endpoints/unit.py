@@ -1,3 +1,5 @@
+"""Units of measure that rule conditions refer to (temperature, humidity, rain and others)."""
+
 from fastapi import APIRouter, Depends, HTTPException
 
 import crud

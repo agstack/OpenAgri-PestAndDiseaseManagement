@@ -1,3 +1,5 @@
+"""Settings, read from the environment (see the README), and the time limits on calls to other services."""
+
 from typing import Optional, Any, List
 
 from password_validator import PasswordValidator
@@ -6,6 +8,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    """Every setting of the service; each can be given as an environment variable of the same name."""
     CORS_ORIGINS: List[AnyHttpUrl] | List[str] = ["*"]
 
     POSTGRES_USER: str
@@ -19,6 +22,7 @@ class Settings(BaseSettings):
     @field_validator("SQLALCHEMY_DATABASE_URI", mode="before")
     @classmethod
     def assemble_db_connection(cls, v: Optional[str], info) -> Any:
+        """The database address, built from the POSTGRES_ settings unless it is given whole."""
         if isinstance(v, str):
             return v
         # Built from the settings above (defaults included), which are validated before this field.

@@ -1,3 +1,5 @@
+"""Database operations on risk models (threat models)."""
+
 from typing import List, Optional
 from uuid import UUID
 
@@ -11,7 +13,9 @@ from schemas.threat_model import ThreatModelCreate, ThreatModelUpdate
 
 class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate]):
 
+    """Risk models; a failed write is rolled back and the SQLAlchemyError raised again."""
     def get_by_crop(self, db: Session, crop_id: UUID) -> List[ThreatModel]:
+        """The risk models of one crop."""
         return (
             db.query(self.model)
             .filter(self.model.crop_id == crop_id)
@@ -23,6 +27,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
     # from returning None.
 
     def create(self, db: Session, obj_in: ThreatModelCreate) -> ThreatModel:
+        """Saves a new risk model."""
         # crop_id stays a UUID (jsonable_encoder made it text, which only Postgres accepted);
         # definition becomes a plain dict for JSONB.
         data = obj_in.model_dump()
@@ -37,6 +42,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
         return db_obj
 
     def remove(self, db: Session, id) -> Optional[ThreatModel]:
+        """Deletes the risk model with this id and returns it."""
         obj = db.get(self.model, id)
         db.delete(obj)
         try:
@@ -47,6 +53,7 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
         return obj
 
     def update(self, db: Session, db_obj: ThreatModel, obj_in) -> ThreatModel:
+        """Changes the fields given (a dict, or the fields set in a schema); a definition replaces the stored one."""
         update_data = (
             obj_in if isinstance(obj_in, dict)
             else obj_in.model_dump(exclude_unset=True)

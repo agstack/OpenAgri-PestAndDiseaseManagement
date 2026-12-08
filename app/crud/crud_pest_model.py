@@ -1,3 +1,5 @@
+"""Database operations on the pest models of the rule-based risk index."""
+
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session, joinedload
@@ -9,7 +11,9 @@ from schemas import CreatePestModel, UpdatePestModel
 
 class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
 
+    """Pest models with their cultivations and rules."""
     def get_with_rules(self, db: Session, id: Any) -> Optional[PestModel]:
+        """The pest model with this id, its rules and their conditions loaded, or None."""
         return db.query(PestModel).options(
             joinedload(PestModel.rules).joinedload(Rule.conditions).joinedload(Condition.unit),
             joinedload(PestModel.rules).joinedload(Rule.conditions).joinedload(Condition.operator),
@@ -17,7 +21,9 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
 
     def create(self, db: Session, obj_in: CreatePestModel) -> Optional[PestModel]:
 
-        pest_model_db = PestModel(name=obj_in.name, description=obj_in.description, geo_areas_of_application=obj_in.geo_areas_of_application)
+        """Saves a pest model and its cultivations; None (and nothing left saved) when the database refuses either."""
+        pest_model_db = PestModel(name=obj_in.name, description=obj_in.description,
+                                  geo_areas_of_application=obj_in.geo_areas_of_application)
 
         # Attempt to create a pest model entity
         db.add(pest_model_db)
@@ -45,6 +51,7 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
 
 
     def get_all(self, db: Session):
+        """Every pest model."""
         return db.query(PestModel).all()
 
 

@@ -1,3 +1,5 @@
+"""Pests and diseases for the growing-degree-day calculation."""
+
 from typing import TYPE_CHECKING, List
 from uuid import uuid4
 
@@ -12,6 +14,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Disease(Base):
+    """A pest or disease: its EPPO code, base temperature and GDD stages."""
     __tablename__ = "disease"
     id = Column(UUID(as_uuid=True), primary_key=True, unique=True, nullable=False, default=uuid4)
 

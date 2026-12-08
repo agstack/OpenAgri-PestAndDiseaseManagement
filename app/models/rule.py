@@ -1,3 +1,5 @@
+"""Rules of the rule-based risk index."""
+
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import Column, Integer, String, TIME, ForeignKey
@@ -11,6 +13,7 @@ if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves
 
 
 class Rule(Base):
+    """A rule: when all its conditions hold, its pest model's risk is its probability value (low, moderate or high)."""
     __tablename__ = "rule"
     id = Column(Integer, primary_key=True, unique=True, nullable=False)
 

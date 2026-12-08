@@ -1,3 +1,5 @@
+"""Growing degree days: per day, accumulated over a period, and the pest's development stage reached."""
+
 import datetime
 from typing import List, Optional
 
@@ -42,6 +44,10 @@ def stage_descriptor(gdd_points, accumulated_gdd: float) -> str:
 
 def calculate_gdd(db: Session, parcel: Parcel, disease_models: List[Disease],
                   start: datetime.date, end: datetime.date):
+    """Degree days per day for each pest over a period, from the weather stored for the parcel, as JSON-LD.
+
+    None when there is no temperature to count.
+    """
     # SQL query for the data
     data_db = crud.data.get_data_query_by_parcel_id_and_date_interval(db=db, parcel_id=parcel.id,
                                                                       date_from=start, date_to=end)
@@ -167,6 +173,10 @@ def calculate_gdd_wd(
         disease_models: List[Disease],
         weather_data: dict
 ):
+    """Degree days per day for each pest from the Weather service's daily data, as JSON-LD.
+
+    A day without both temperatures ends the series.
+    """
     graph = []
 
     for disease_model in disease_models:
@@ -249,6 +259,7 @@ def calculate_base(
         disease_models: List[Disease],
         weather_data: dict
 ):
+    """The same as calculate_gdd_wd, as plain JSON (GDDResponse)."""
     response_value = []
 
     for disease_model in disease_models:

@@ -1,3 +1,5 @@
+"""The rule-based risk index: which rules of each pest model the weather meets, hour by hour."""
+
 import datetime
 from typing import List, Optional
 
@@ -22,6 +24,9 @@ prob_values = {
 def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: List[PestModel],
                                      from_date: datetime.date, to_date:datetime.date,
                                      parameter: Optional[str] = None):
+    """Risk per hour for each pest model from the weather stored for the parcel, as JSON-LD; with
+    `parameter`, only the hours at that risk level or higher.
+    """
     # SQL query for the data
     data_db = crud.data.get_data_query_by_parcel_id_and_date_interval(db=db, parcel_id=parcel.id,
                                                                       date_from=from_date, date_to=to_date)
@@ -89,7 +94,9 @@ def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: L
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE"
                 }
             },
@@ -130,6 +137,9 @@ def calculate_risk_index_probability_wd(
         lon: float,
         parameter: Optional[str] = None
 ):
+    """Risk per hour for each pest model from the Weather service's hourly data, as JSON-LD; with
+    `parameter`, only the hours at that risk level or higher.
+    """
     graph = []
 
     for pm in pest_models:
@@ -149,13 +159,16 @@ def calculate_risk_index_probability_wd(
                     continue
 
                 # Skip these since their calculation wouldn't meaningfully add to the current model limits
-                if rule.probability_value and prob_values.get(rule.probability_value, 0) <= prob_values.get(current_rule_risk_index, 0):
+                if (rule.probability_value
+                        and prob_values.get(rule.probability_value, 0) <= prob_values.get(current_rule_risk_index, 0)):
                     continue
 
                 current_rule_applies = True
                 for cond in rule.conditions:
                     condition_applies = condition_true(
-                        hour["values"][openmeteo_friendly_variables[cond.unit.name]], cond.operator.symbol, float(cond.value)
+                        hour["values"][openmeteo_friendly_variables[cond.unit.name]],
+                        cond.operator.symbol,
+                        float(cond.value),
                     )
                     if not condition_applies:
                         current_rule_applies = False
@@ -198,7 +211,9 @@ def calculate_risk_index_probability_wd(
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE"
                 }
             },
@@ -232,6 +247,7 @@ def calculate_risk_index_probability_wd(
 def calculate_forecast_risk_index(
     parcel: Parcel, pest_models: list, weather_data: DataFrame
 ):
+    """Risk per hour for each pest model from Open-Meteo's forecast table, as JSON-LD."""
     reverse_dict = {v: k for k, v in openmeteo_friendly_variables.items()}
     weather_data.rename(columns=reverse_dict, inplace=True)
 
@@ -281,7 +297,9 @@ def calculate_forecast_risk_index(
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE",
                 },
             },
