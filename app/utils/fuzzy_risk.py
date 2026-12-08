@@ -207,19 +207,8 @@ def membership_phenology(gdd_now: float, lo: float, hi: float) -> float:
 # PER-DAY SCORING
 # ─────────────────────────────────────────────────────────────────────────────
 
-def score_day(
-    weather_row: pd.Series,
-    rules_pest:  list[dict],
-    pest_key:    str,
-    pest_params: dict,
-) -> dict:
-    """Mamdani fuzzy inference for one (pest, day) pair.
-
-    rules_pest: list of dicts with hum_lo/hi, temp_lo/hi, rain_min, risk_score, risk
-    pest_key:   scientific_name — used for pathogen genus detection
-    pest_params: bio_params dict from ThreatModel.definition
-    """
-    t_raw         = float(weather_row["temp_avg"])
+def _lethal_temperature(t_raw: float, pest_params: dict) -> Optional[dict]:
+    """The day's result when its mean temperature is beyond the pest's lethal limits, else None."""
     t_lethal_max_p = pest_params.get("t_lethal_max")
     t_lethal_min_p = pest_params.get("t_lethal_min")
 
@@ -235,8 +224,15 @@ def score_day(
             "risk_class": "Low",
             "detail":     f"T={t_raw:.1f}°C < t_lethal_min={t_lethal_min_p}°C",
         }
+    return None
 
-    # Phenological gating
+
+def _phenology_window(weather_row: pd.Series, pest_params: dict) -> tuple[float, Any, Any]:
+    """(degree days of the season so far, window start, window end) for the pest's phenological gate.
+
+    The window comes from fractions of the annual degree-day total when the pest has them and the total is known,
+    else from fixed degree-day limits; (gdd, None, None) when the pest has neither.
+    """
     pheno_lo = pest_params.get("pheno_lo")
     pheno_hi = pest_params.get("pheno_hi")
     frac_lo  = pest_params.get("pheno_frac_lo")
@@ -250,31 +246,19 @@ def score_day(
     gdd_ref = float(weather_row.get(ref_col_pest, weather_row.get("gdd_annual_ref", 0)))
 
     if frac_lo is not None and frac_hi is not None and gdd_ref > 0:
-        lo_pheno = frac_lo * gdd_ref
-        hi_pheno = frac_hi * gdd_ref
-    elif pheno_lo is not None and pheno_hi is not None:
-        lo_pheno = pheno_lo
-        hi_pheno = pheno_hi
-    else:
-        lo_pheno = hi_pheno = None
+        return gdd_now, frac_lo * gdd_ref, frac_hi * gdd_ref
+    if pheno_lo is not None and pheno_hi is not None:
+        return gdd_now, pheno_lo, pheno_hi
+    return gdd_now, None, None
 
-    if lo_pheno is not None and hi_pheno is not None:
-        mu_pheno = (
-            1.0 if hi_pheno >= 9000
-            else membership_phenology(gdd_now, lo_pheno, hi_pheno)
-        )
-        if mu_pheno == 0.0:
-            return {
-                "score":      0.0,
-                "risk_class": "Out of season",
-                "detail":     f"GDD={gdd_now:.0f} outside [{lo_pheno:.0f},{hi_pheno:.0f}]",
-            }
-    else:
-        mu_pheno = 1.0
 
-    # Weather input selection: fungi/bacteria use 7d MA; insects use daily
-    is_pathogen = any(kw in pest_key for kw in _PATHOGEN_KEYWORDS)
-    if is_pathogen:
+def _effective_weather(weather_row: pd.Series, pest_key: str) -> tuple[Any, Any, Any, int]:
+    """(temperature, humidity, rain, days in a humid streak) the rules are applied to.
+
+    Fungi and bacteria (recognised by genus) react to the 7-day averages and a streak of days at 70% humidity
+    or more; insects to the day itself and a streak at 60% or more. Rain is the 3-day total for both.
+    """
+    if any(kw in pest_key for kw in _PATHOGEN_KEYWORDS):
         t_eff      = weather_row.get("temp_avg_7d",  weather_row["temp_avg"])
         h_eff      = weather_row.get("humidity_7d",  weather_row["humidity"])
         r_eff      = weather_row.get("rain_3d",      weather_row["rainfall"])
@@ -284,10 +268,12 @@ def score_day(
         h_eff      = weather_row["humidity"]
         r_eff      = weather_row.get("rain_3d", weather_row["rainfall"])
         streak_col = "streak_hum60"
+    return t_eff, h_eff, r_eff, int(weather_row.get(streak_col, 0))
 
-    streak = int(weather_row.get(streak_col, 0))
 
-    # Fuzzification + Mamdani AND aggregation
+def _activated_rules(rules_pest: list[dict], t_eff, h_eff, r_eff) -> list[tuple]:
+    """(degree of truth, risk score, risk label) of every rule the day's weather fits to more than FUZZY_MIN_MU:
+    the least of its temperature, humidity and rain memberships (Mamdani AND)."""
     activated = []
     for rule in rules_pest:
         mu_t = membership_temp(t_eff,  rule["temp_lo"], rule["temp_hi"])
@@ -296,25 +282,24 @@ def score_day(
         mu   = min(mu_t, mu_h, mu_r)
         if mu > FUZZY_MIN_MU:
             activated.append((mu, rule["risk_score"], rule["risk"]))
+    return activated
 
-    if not activated:
-        return {"score": 0.0, "risk_class": "Low", "detail": "no active rules"}
 
-    # Weighted defuzzification
-    total_mu = sum(m for m, _, _ in activated)
-    score    = sum(m * s for m, s, _ in activated) / total_mu
-
-    # Streak penalty
+def _after_streak(score: float, streak: int, pest_params: dict) -> float:
+    """The score lowered when the humid streak is shorter than the pest needs (min_streak days)."""
     min_streak = pest_params.get("min_streak") or 1
-    if streak < min_streak:
-        if min_streak >= 2:
-            streak_factor = streak / max(min_streak, 1)
-        else:
-            streak_factor = max(STREAK_MIN_FACTOR, streak / max(min_streak, 1))
-        score *= streak_factor
+    if streak >= min_streak:
+        return score
+    if min_streak >= 2:
+        streak_factor = streak / max(min_streak, 1)
+    else:
+        streak_factor = max(STREAK_MIN_FACTOR, streak / max(min_streak, 1))
+    return score * streak_factor
 
-    # Mills-type leaf-wetness gate
-    wh           = float(weather_row.get("wetness_h", 0))
+
+def _after_leaf_wetness(score: float, wh: float, pest_params: dict) -> float:
+    """The score kept below Critical, or High, when the leaves were wet for fewer hours than the pest needs for
+    that level (Mills-type gate)."""
     min_wh_crit  = pest_params.get("min_wetness_hours_critical")
     min_wh_high  = pest_params.get("min_wetness_hours_high")
 
@@ -329,23 +314,72 @@ def score_day(
             and score >= RISK_THRESHOLD_HIGH
             and wh < float(min_wh_high)):
         score = min(score, float(RISK_THRESHOLD_HIGH) - 0.1)
+    return score
+
+
+def _risk_class(score: float) -> str:
+    """Critical, High, Moderate or Low, by the thresholds in fuzzy_config."""
+    if score >= RISK_THRESHOLD_CRITICAL:
+        return "Critical"
+    if score >= RISK_THRESHOLD_HIGH:
+        return "High"
+    if score >= RISK_THRESHOLD_MODERATE:
+        return "Moderate"
+    return "Low"
+
+
+def score_day(
+    weather_row: pd.Series,
+    rules_pest:  list[dict],
+    pest_key:    str,
+    pest_params: dict,
+) -> dict:
+    """Mamdani fuzzy inference for one (pest, day) pair.
+
+    rules_pest: list of dicts with hum_lo/hi, temp_lo/hi, rain_min, risk_score, risk
+    pest_key:   scientific_name — used for pathogen genus detection
+    pest_params: bio_params dict from ThreatModel.definition
+    """
+    t_raw = float(weather_row["temp_avg"])
+    lethal = _lethal_temperature(t_raw, pest_params)
+    if lethal:
+        return lethal
+
+    # Phenological gating
+    gdd_now, lo_pheno, hi_pheno = _phenology_window(weather_row, pest_params)
+    if lo_pheno is not None and hi_pheno is not None:
+        mu_pheno = (
+            1.0 if hi_pheno >= 9000
+            else membership_phenology(gdd_now, lo_pheno, hi_pheno)
+        )
+        if mu_pheno == 0.0:
+            return {
+                "score":      0.0,
+                "risk_class": "Out of season",
+                "detail":     f"GDD={gdd_now:.0f} outside [{lo_pheno:.0f},{hi_pheno:.0f}]",
+            }
+    else:
+        mu_pheno = 1.0
+
+    # Fuzzification + Mamdani AND aggregation
+    t_eff, h_eff, r_eff, streak = _effective_weather(weather_row, pest_key)
+    activated = _activated_rules(rules_pest, t_eff, h_eff, r_eff)
+    if not activated:
+        return {"score": 0.0, "risk_class": "Low", "detail": "no active rules"}
+
+    # Weighted defuzzification, then the streak and leaf-wetness limits
+    total_mu = sum(m for m, _, _ in activated)
+    score    = sum(m * s for m, s, _ in activated) / total_mu
+    score    = _after_streak(score, streak, pest_params)
+    wh       = float(weather_row.get("wetness_h", 0))
+    score    = _after_leaf_wetness(score, wh, pest_params)
 
     # Phenological scaling + classification
     score = min(100.0, round(score * mu_pheno, 1))
-
-    if score >= RISK_THRESHOLD_CRITICAL:
-        risk_class = "Critical"
-    elif score >= RISK_THRESHOLD_HIGH:
-        risk_class = "High"
-    elif score >= RISK_THRESHOLD_MODERATE:
-        risk_class = "Moderate"
-    else:
-        risk_class = "Low"
-
     best = max(activated, key=lambda x: x[0])
     return {
         "score":      score,
-        "risk_class": risk_class,
+        "risk_class": _risk_class(score),
         "detail": (
             f"best_rule={best[2]} mu={best[0]:.2f} "
             f"mu_pheno={mu_pheno:.2f} streak={streak}d wh={wh:.0f}h"

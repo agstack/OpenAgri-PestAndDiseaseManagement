@@ -12,6 +12,7 @@ import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import ValidationError
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -222,6 +223,74 @@ def _import_refused(message: str, errors: Optional[list] = None) -> HTTPExceptio
     return HTTPException(status_code=422, detail={"message": message, "errors": errors or []})
 
 
+def _add_problem(row_errors: list, row_number: int, field: Optional[str], message: str) -> None:
+    row_errors.append({
+        "row": row_number,
+        "column": _COLUMN_OF.get(field) or _COLUMN_OF_RULE_FIELD.get(field),
+        "message": message,
+    })
+
+
+def _checked_crop_name(row, problem) -> str:
+    crop_name = _cell_text(row["crop"])
+    if not crop_name:
+        problem("crop", "Empty. Give the crop's name, e.g. Apple.")
+    elif len(crop_name) > _MAX_CROP_NAME:
+        problem("crop", f"Use at most {_MAX_CROP_NAME} characters (now {len(crop_name)}).")
+    return crop_name
+
+
+def _checked_pest_key(row, problem) -> str:
+    pest_key = _cell_text(row["pest"]).split(",")[0].strip()
+    if not pest_key:
+        problem("pest", "Empty. Give the pest's scientific name, e.g. 'Venturia inaequalis, Apple scab'.")
+    return pest_key
+
+
+def _read_humidity(row, rule: dict, problem) -> None:
+    try:
+        rule["hum_lo"], rule["hum_hi"] = _parse_humidity(row["humidity"])
+        if not (0 <= rule["hum_lo"] <= 100 and 0 <= rule["hum_hi"] <= 100):
+            problem("humidity", f"'{_cell_text(row['humidity'])}': humidity must be between 0 and 100%.")
+        elif rule["hum_lo"] > rule["hum_hi"]:
+            problem("humidity", f"'{_cell_text(row['humidity'])}': the range must go from low to high.")
+    except ValueError as e:
+        problem("humidity", str(e))
+
+
+def _read_temperature(row, rule: dict, problem) -> None:
+    try:
+        rule["temp_lo"], rule["temp_hi"] = _parse_temp(row["temp"])
+        if rule["temp_lo"] > rule["temp_hi"]:
+            problem("temp", f"'{_cell_text(row['temp'])}': the range must go from low to high.")
+    except ValueError as e:
+        problem("temp", str(e))
+
+
+def _rule_from_row(row, problem) -> dict:
+    """The fuzzy rule a row describes; each problem found is passed to `problem`."""
+    rule: dict = {}
+    _read_humidity(row, rule, problem)
+    _read_temperature(row, rule, problem)
+    rule["rain_min"] = _parse_rainfall(str(row["rainfall"]))
+    try:
+        rule["risk_level"] = _parse_risk(row["risk"])
+    except ValueError as e:
+        problem("risk", str(e))
+    rule["type"] = _cell_text(row["type"]) or None
+    return rule
+
+
+def _check_rule(rule: dict, problem) -> None:
+    """Passes the rule's values through FuzzyRule's own checks."""
+    try:
+        FuzzyRule(**rule)
+    except ValidationError as e:
+        for err in e.errors():
+            field = err["loc"][0] if err["loc"] else None
+            problem(field, err["msg"].removeprefix("Value error, "))
+
+
 def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
     """
     Reads every row. Returns ({(crop, pest): [rule, ...]}, errors); each error is
@@ -231,55 +300,14 @@ def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
     errors: list[dict] = []
 
     for index, row in df.iterrows():
-        row_number = int(index) + 2  # row 1 holds the headers
         row_errors: list[dict] = []
+        problem = partial(_add_problem, row_errors, int(index) + 2)  # row 1 holds the headers
 
-        def problem(field: Optional[str], message: str):
-            row_errors.append({
-                "row": row_number,
-                "column": _COLUMN_OF.get(field) or _COLUMN_OF_RULE_FIELD.get(field),
-                "message": message,
-            })
-
-        crop_name = _cell_text(row["crop"])
-        if not crop_name:
-            problem("crop", "Empty. Give the crop's name, e.g. Apple.")
-        elif len(crop_name) > _MAX_CROP_NAME:
-            problem("crop", f"Use at most {_MAX_CROP_NAME} characters (now {len(crop_name)}).")
-
-        pest_key = _cell_text(row["pest"]).split(",")[0].strip()
-        if not pest_key:
-            problem("pest", "Empty. Give the pest's scientific name, e.g. 'Venturia inaequalis, Apple scab'.")
-
-        rule: dict = {}
-        try:
-            rule["hum_lo"], rule["hum_hi"] = _parse_humidity(row["humidity"])
-            if not (0 <= rule["hum_lo"] <= 100 and 0 <= rule["hum_hi"] <= 100):
-                problem("humidity", f"'{_cell_text(row['humidity'])}': humidity must be between 0 and 100%.")
-            elif rule["hum_lo"] > rule["hum_hi"]:
-                problem("humidity", f"'{_cell_text(row['humidity'])}': the range must go from low to high.")
-        except ValueError as e:
-            problem("humidity", str(e))
-        try:
-            rule["temp_lo"], rule["temp_hi"] = _parse_temp(row["temp"])
-            if rule["temp_lo"] > rule["temp_hi"]:
-                problem("temp", f"'{_cell_text(row['temp'])}': the range must go from low to high.")
-        except ValueError as e:
-            problem("temp", str(e))
-        rule["rain_min"] = _parse_rainfall(str(row["rainfall"]))
-        try:
-            rule["risk_level"] = _parse_risk(row["risk"])
-        except ValueError as e:
-            problem("risk", str(e))
-        rule["type"] = _cell_text(row["type"]) or None
-
+        crop_name = _checked_crop_name(row, problem)
+        pest_key = _checked_pest_key(row, problem)
+        rule = _rule_from_row(row, problem)
         if not row_errors:
-            try:
-                FuzzyRule(**rule)
-            except ValidationError as e:
-                for err in e.errors():
-                    field = err["loc"][0] if err["loc"] else None
-                    problem(field, err["msg"].removeprefix("Value error, "))
+            _check_rule(rule, problem)
 
         if row_errors:
             errors.extend(row_errors)
@@ -289,21 +317,9 @@ def _rules_from_rows(df: pd.DataFrame) -> tuple[dict, list]:
     return cp_rules, errors
 
 
-@router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
-def import_from_excel(
-    file: Annotated[UploadFile, File()],
-    db: deps.DbSession,
-):
-    """Bulk import fuzzy rules from db_crops_PDM.xlsx format.
-
-    Creates Crop records (if not present) and ThreatModel records grouped by
-    (crop, pest). Existing crops are matched by name; existing threat models
-    matched by (scientific_name, crop_id) are skipped.
-
-    All or nothing: every row is checked first. If any row has a problem the answer is
-    422 with {"message", "errors": [{"row", "column", "message"}]} and nothing is saved;
-    otherwise everything is saved in one transaction.
-    """
+def _read_workbook(file: UploadFile) -> pd.DataFrame:
+    """The workbook's rows with the columns named as _FIELDS, empty rows left out; 422 for a file that isn't a
+    workbook of EXCEL_COLUMNS or has no rows."""
     try:
         df = pd.read_excel(file.file)
     except Exception as e:  # pandas and openpyxl raise many kinds of error for a file that isn't a workbook
@@ -322,8 +338,11 @@ def import_from_excel(
     df = df.loc[[any(_cell_text(v) for v in r) for r in df.itertuples(index=False)]]
     if df.empty:
         raise _import_refused("The file has no rows to import.")
+    return df
 
-    cp_rules, errors = _rules_from_rows(df)
+
+def _refuse_if_problems(errors: list) -> None:
+    """422 listing the problems (the first _MAX_ERRORS_SHOWN of them), if there are any."""
     if errors:
         problems = f"{len(errors)} problem{'s' if len(errors) != 1 else ''}"
         shown = "" if len(errors) <= _MAX_ERRORS_SHOWN else f" The first {_MAX_ERRORS_SHOWN} are listed."
@@ -332,43 +351,69 @@ def import_from_excel(
             errors[:_MAX_ERRORS_SHOWN],
         )
 
+
+def _add_threat_models(db: Session, cp_rules: dict) -> tuple[int, int]:
+    """Adds a crop for every new crop name and a threat model for every new (crop, pest), all in the session;
+    returns (crops added, threat models added). Nothing is committed here."""
     created_crops = 0
     created_tms   = 0
     crops_by_name = {c.name: c for c in db.query(Crop).all()}
     existing_models = {(crop_id, name) for crop_id, name in
                        db.query(ThreatModel.crop_id, ThreatModel.scientific_name).all()}
 
+    for (crop_name, pest_key), rules in cp_rules.items():
+        # find or create crop
+        crop_obj = crops_by_name.get(crop_name)
+        if not crop_obj:
+            crop_obj = Crop(id=uuid.uuid4(), name=crop_name)
+            db.add(crop_obj)
+            crops_by_name[crop_name] = crop_obj
+            created_crops += 1
+
+        # skip if threat model already exists
+        name = pest_key[:_MAX_PEST_NAME]
+        if (crop_obj.id, name) in existing_models:
+            continue
+
+        definition = ThreatModelDefinition(
+            bio_params=BioParams(), fuzzy_rules=[FuzzyRule(**r) for r in rules]
+        )
+        tm_in = ThreatModelCreate(
+            scientific_name=name,
+            common_name=name,
+            definition=definition,
+            crop_id=crop_obj.id,
+        )
+        db.add(ThreatModel(
+            **tm_in.model_dump(exclude={"definition"}),
+            definition=definition.model_dump(mode="json"),
+        ))
+        existing_models.add((crop_obj.id, name))
+        created_tms += 1
+    return created_crops, created_tms
+
+
+@router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
+def import_from_excel(
+    file: Annotated[UploadFile, File()],
+    db: deps.DbSession,
+):
+    """Bulk import fuzzy rules from db_crops_PDM.xlsx format.
+
+    Creates Crop records (if not present) and ThreatModel records grouped by
+    (crop, pest). Existing crops are matched by name; existing threat models
+    matched by (scientific_name, crop_id) are skipped.
+
+    All or nothing: every row is checked first. If any row has a problem the answer is
+    422 with {"message", "errors": [{"row", "column", "message"}]} and nothing is saved;
+    otherwise everything is saved in one transaction.
+    """
+    df = _read_workbook(file)
+    cp_rules, errors = _rules_from_rows(df)
+    _refuse_if_problems(errors)
+
     try:
-        for (crop_name, pest_key), rules in cp_rules.items():
-            # find or create crop
-            crop_obj = crops_by_name.get(crop_name)
-            if not crop_obj:
-                crop_obj = Crop(id=uuid.uuid4(), name=crop_name)
-                db.add(crop_obj)
-                crops_by_name[crop_name] = crop_obj
-                created_crops += 1
-
-            # skip if threat model already exists
-            name = pest_key[:_MAX_PEST_NAME]
-            if (crop_obj.id, name) in existing_models:
-                continue
-
-            definition = ThreatModelDefinition(
-                bio_params=BioParams(), fuzzy_rules=[FuzzyRule(**r) for r in rules]
-            )
-            tm_in = ThreatModelCreate(
-                scientific_name=name,
-                common_name=name,
-                definition=definition,
-                crop_id=crop_obj.id,
-            )
-            db.add(ThreatModel(
-                **tm_in.model_dump(exclude={"definition"}),
-                definition=definition.model_dump(mode="json"),
-            ))
-            existing_models.add((crop_obj.id, name))
-            created_tms += 1
-
+        created_crops, created_tms = _add_threat_models(db, cp_rules)
         db.commit()
     except SQLAlchemyError as e:
         db.rollback()
@@ -383,17 +428,8 @@ def import_from_excel(
 
 # ─── merge bio params from pest.json ─────────────────────────────────────────
 
-@router.post("/import-json/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
-def import_from_json(
-    file: Annotated[UploadFile, File()],
-    db: deps.DbSession,
-):
-    """Merge bio_params from pest.json format into existing ThreatModel records.
-
-    Matches on ThreatModel.label (= pest.json pest_key) or scientific_name.
-    Only updates the bio_params portion of the definition; fuzzy_rules unchanged.
-    Supports JSONC (// line comments).
-    """
+def _read_pest_json(file: UploadFile) -> dict:
+    """The uploaded pest.json (// comments allowed) as {crop: {pest: parameters}}; 422 when it isn't one."""
     try:
         raw = file.file.read().decode("utf-8")
         cleaned = re.sub(r"//[^\n]*", "", raw)
@@ -406,60 +442,89 @@ def import_from_json(
             detail="The file must hold one JSON object: crop names, each with its pests and their parameters "
                    "(as in data/pest.json).",
         )
+    return data
 
-    updated = 0
-    all_tms = crud.threat_model.get_multi(db=db, limit=10000)
 
-    for crop_name, pests in data.items():
+def _pests_in(data: dict):
+    """(pest key, parameters) of every pest in the file, crop by crop; entries that aren't objects are skipped."""
+    for pests in data.values():
         if not isinstance(pests, dict):
             continue
         for pest_key, params in pests.items():
-            if not isinstance(params, dict):
-                continue
-            bio = {
-                "t_base":          params.get("t_base"),
-                "t_lethal_min":    params.get("t_lethal_min"),
-                "t_lethal_max":    params.get("t_lethal_max"),
-                "t_optimal_min":   params.get("t_optimal_min"),
-                "t_optimal_max":   params.get("t_optimal_max"),
-                "min_streak":      params.get("min_streak"),
-                "pheno_lo":        (params.get("phenology_window_gdd") or [None, None])[0],
-                "pheno_hi":        (params.get("phenology_window_gdd") or [None, None])[1],
-                "pheno_frac_lo":   (params.get("pheno_fraction") or [None, None])[0],
-                "pheno_frac_hi":   (params.get("pheno_fraction") or [None, None])[1],
-                "pheno_frac_ref_gdd5": params.get("pheno_fraction_ref_gdd5"),
-                "min_wetness_hours_critical": params.get("min_wetness_hours_critical"),
-                "min_wetness_hours_high":     params.get("min_wetness_hours_high"),
-            }
-            bio = {k: v for k, v in bio.items() if v is not None}
-            label = params.get("label", "")
+            if isinstance(params, dict):
+                yield pest_key, params
 
-            # Match by label or scientific_name
-            match = next(
-                (tm for tm in all_tms
-                 if tm.label == pest_key or tm.scientific_name == pest_key),
-                None,
-            )
-            if not match:
-                continue
 
-            new_def = dict(match.definition)
-            new_def["bio_params"] = {**(new_def.get("bio_params") or {}), **bio}
-            try:
-                if label and not match.label:
-                    crud.threat_model.update(
-                        db=db, db_obj=match,
-                        obj_in={"definition": new_def, "label": label[:50], "common_name": label[:50]},
-                    )
-                else:
-                    crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
-            except SQLAlchemyError as e:
-                logger.exception("Merging the parameters of %s couldn't be saved: %s", pest_key, e)
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"A database error occurred while merging; {updated} risk model"
-                           f"{'s were' if updated != 1 else ' was'} updated before it. Please try again.",
-                ) from e
-            updated += 1
+def _bio_params(params: dict) -> dict:
+    """The biological parameters a pest.json entry gives, in the names of BioParams; missing ones left out."""
+    bio = {
+        "t_base":          params.get("t_base"),
+        "t_lethal_min":    params.get("t_lethal_min"),
+        "t_lethal_max":    params.get("t_lethal_max"),
+        "t_optimal_min":   params.get("t_optimal_min"),
+        "t_optimal_max":   params.get("t_optimal_max"),
+        "min_streak":      params.get("min_streak"),
+        "pheno_lo":        (params.get("phenology_window_gdd") or [None, None])[0],
+        "pheno_hi":        (params.get("phenology_window_gdd") or [None, None])[1],
+        "pheno_frac_lo":   (params.get("pheno_fraction") or [None, None])[0],
+        "pheno_frac_hi":   (params.get("pheno_fraction") or [None, None])[1],
+        "pheno_frac_ref_gdd5": params.get("pheno_fraction_ref_gdd5"),
+        "min_wetness_hours_critical": params.get("min_wetness_hours_critical"),
+        "min_wetness_hours_high":     params.get("min_wetness_hours_high"),
+    }
+    return {k: v for k, v in bio.items() if v is not None}
+
+
+def _merge_bio_params(db: Session, match: ThreatModel, bio: dict, label: str) -> None:
+    """Adds the parameters to the threat model's bio_params, and gives it the label when it has none."""
+    new_def = dict(match.definition)
+    new_def["bio_params"] = {**(new_def.get("bio_params") or {}), **bio}
+    if label and not match.label:
+        crud.threat_model.update(
+            db=db, db_obj=match,
+            obj_in={"definition": new_def, "label": label[:50], "common_name": label[:50]},
+        )
+    else:
+        crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
+
+
+@router.post("/import-json/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
+def import_from_json(
+    file: Annotated[UploadFile, File()],
+    db: deps.DbSession,
+):
+    """Merge bio_params from pest.json format into existing ThreatModel records.
+
+    Matches on ThreatModel.label (= pest.json pest_key) or scientific_name.
+    Only updates the bio_params portion of the definition; fuzzy_rules unchanged.
+    Supports JSONC (// line comments).
+    """
+    data = _read_pest_json(file)
+    updated = 0
+    all_tms = crud.threat_model.get_multi(db=db, limit=10000)
+
+    for pest_key, params in _pests_in(data):
+        bio = _bio_params(params)
+        label = params.get("label", "")
+
+        # Match by label or scientific_name
+        match = next(
+            (tm for tm in all_tms
+             if tm.label == pest_key or tm.scientific_name == pest_key),
+            None,
+        )
+        if not match:
+            continue
+
+        try:
+            _merge_bio_params(db, match, bio, label)
+        except SQLAlchemyError as e:
+            logger.exception("Merging the parameters of %s couldn't be saved: %s", pest_key, e)
+            raise HTTPException(
+                status_code=500,
+                detail=f"A database error occurred while merging; {updated} risk model"
+                       f"{'s were' if updated != 1 else ' was'} updated before it. Please try again.",
+            ) from e
+        updated += 1
 
     return {"updated_threat_models": updated}
