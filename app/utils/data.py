@@ -1,3 +1,5 @@
+"""Weather from Open-Meteo for the service's parcels: fetching, converting to tables, and storing without duplicates."""
+
 import datetime
 from datetime import timedelta
 
@@ -8,16 +10,32 @@ from retry_requests import retry
 from sqlalchemy.orm import Session
 
 import crud
+from core.config import OPEN_METEO_TIMEOUT_SECONDS
 from models import Data, Parcel
 from schemas import NewCreateData
 
 
+class _TimedCachedSession(requests_cache.CachedSession):
+    """The on-disk request cache, with a time limit on every call that goes out."""
+
+    def request(self, *args, **kwargs):
+        """Sends the request with the Open-Meteo time limit unless the caller gives another."""
+        kwargs.setdefault("timeout", OPEN_METEO_TIMEOUT_SECONDS)
+        return super().request(*args, **kwargs)
+
+
+def open_meteo_client(expire_after: int, retries: int = 5) -> openmeteo_requests.Client:
+    """An Open-Meteo client that caches answers in .cache for expire_after seconds (-1: for good), asks again
+    up to `retries` times after a failure, and gives up on a call after OPEN_METEO_TIMEOUT_SECONDS."""
+    session = _TimedCachedSession(".cache", expire_after=expire_after)
+    return openmeteo_requests.Client(session=retry(session, retries=retries, backoff_factor=0.2))
+
+
 def fetch_historical_data_for_parcel(db: Session, parcel: Parcel):
 
+    """Stores the parcel's hourly weather of the past year (up to two days ago) from the Open-Meteo archive."""
     # Set up the Open-Meteo API client with cache and retry on error
-    cache_session = requests_cache.CachedSession('.cache', expire_after=-1)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=-1)
 
     url = "https://archive-api.open-meteo.com/v1/archive"
     params = {
@@ -99,9 +117,8 @@ def fetch_forecast_data_for_parcel(
     past_days: int,
     forecast_days: int,
 ):
-    cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo = openmeteo_requests.Client(session=retry_session)
+    """Open-Meteo's hourly forecast (with past days) of the given variables as a table, one column per variable."""
+    openmeteo = open_meteo_client(expire_after=3600)
 
     url = "https://api.open-meteo.com/v1/forecast"
 
@@ -177,14 +194,23 @@ def fetch_archive_hourly_for_range(
     longitude: float,
     start_date: datetime.date,
     end_date: datetime.date,
+    hourly_fields: list | None = None,
+    disk_cache: bool = True,
 ) -> pd.DataFrame:
     """Fetch hourly data from the OpenMeteo archive API for an arbitrary date range.
 
     Columns are renamed to match the DB Data model (atmospheric_temperature, etc.).
+    hourly_fields: OpenMeteo variables to request (default: every one the Data model stores).
+    disk_cache:    keep the response in the on-disk request cache, which never expires.
+                   Turn it off for ranges that move with the date, as each day would
+                   otherwise add another entry to the cache file.
     """
-    cache_session = requests_cache.CachedSession(".cache", expire_after=-1)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo     = openmeteo_requests.Client(session=retry_session)
+    fields        = hourly_fields or _FULL_HOURLY_FIELDS
+    if disk_cache:
+        openmeteo = open_meteo_client(expire_after=-1)
+    else:
+        # retry_requests' own session, which gives up on a call after 5 seconds
+        openmeteo = openmeteo_requests.Client(session=retry(None, retries=5, backoff_factor=0.2))
 
     try:
         responses = openmeteo.weather_api(
@@ -194,14 +220,14 @@ def fetch_archive_hourly_for_range(
                 "longitude":  longitude,
                 "start_date": start_date.strftime("%Y-%m-%d"),
                 "end_date":   end_date.strftime("%Y-%m-%d"),
-                "hourly":     _FULL_HOURLY_FIELDS,
+                "hourly":     fields,
                 "timezone":   "auto",
             },
         )
     finally:
         openmeteo.session.close()
 
-    return _openmeteo_response_to_dataframe(responses[0].Hourly(), _FULL_HOURLY_FIELDS)
+    return _openmeteo_response_to_dataframe(responses[0].Hourly(), fields)
 
 
 def fetch_forecast_hourly_for_range(
@@ -209,19 +235,20 @@ def fetch_forecast_hourly_for_range(
     longitude: float,
     start_date: datetime.date,
     end_date: datetime.date,
+    hourly_fields: list | None = None,
 ) -> pd.DataFrame:
     """Fetch hourly data from the OpenMeteo forecast API for the given date range.
 
     past_days and forecast_days are derived from the range vs today.
     Returned DataFrame is filtered to [start_date, end_date] and uses DB column names.
+    hourly_fields: OpenMeteo variables to request (default: every one the Data model stores).
     """
     today        = datetime.datetime.now().date()
     past_days    = max(0, (today - start_date).days)
     forecast_days = max(1, (end_date - today).days + 1)  # forecast_days is 1-based and required
+    fields       = hourly_fields or _FULL_HOURLY_FIELDS
 
-    cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
-    openmeteo     = openmeteo_requests.Client(session=retry_session)
+    openmeteo = open_meteo_client(expire_after=3600)
 
     try:
         responses = openmeteo.weather_api(
@@ -229,7 +256,7 @@ def fetch_forecast_hourly_for_range(
             params={
                 "latitude":      latitude,
                 "longitude":     longitude,
-                "hourly":        _FULL_HOURLY_FIELDS,
+                "hourly":        fields,
                 "past_days":     past_days,
                 "forecast_days": forecast_days,
                 "timezone":      "auto",
@@ -238,7 +265,7 @@ def fetch_forecast_hourly_for_range(
     finally:
         openmeteo.session.close()
 
-    df = _openmeteo_response_to_dataframe(responses[0].Hourly(), _FULL_HOURLY_FIELDS)
+    df = _openmeteo_response_to_dataframe(responses[0].Hourly(), fields)
     # Clip to requested range
     mask = (df["date"].dt.date >= start_date) & (df["date"].dt.date <= end_date)
     return df[mask].reset_index(drop=True)
@@ -251,8 +278,10 @@ def _dedupe_and_store_hourly(
     from_date: datetime.date,
     to_date:   datetime.date,
 ) -> int:
-    """Insert hourly rows for the parcel, skipping any that already exist for
-    the same (date, time). Returns the count of rows inserted."""
+    """Insert hourly rows for the parcel, skipping any that already exist for the same (date, time).
+
+    Returns the count of rows inserted.
+    """
     if hourly_df.empty:
         return 0
 

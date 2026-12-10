@@ -1,8 +1,11 @@
+"""Growing degree days and the rule-based risk index for Farm Calendar parcels (through GateKeeper),
+for the service's own parcels, and for a location in an offline installation.
+"""
+
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -31,14 +34,34 @@ from http import HTTPStatus
 
 router = APIRouter()
 
+
+def _pest_models(db, model_ids: DatasetIds) -> list:
+    """The pest models with these ids, in order; 400 for the first id that doesn't exist."""
+    pest_models_db = []
+    for pest_id in model_ids.ids:
+        pest_model_db = crud.pest_model.get(db=db, id=pest_id)
+        if not pest_model_db:
+            raise HTTPException(
+                status_code=400,
+                detail="Error, model with ID {} does not exist".format(pest_id),
+            )
+        pest_models_db.append(pest_model_db)
+    return pest_models_db
+
+
+def _condition_units(pest_model_db) -> list:
+    """The names of the units the pest model's rules have conditions on, each once."""
+    return list(set(condition.unit.name for rule in pest_model_db.rules for condition in rule.conditions))
+
+
 @router.get("/{model_ids}/gdd/", dependencies=[Depends(deps.is_using_gatekeeper)])
 def calculate_gdd_fc(
         parcel_id: str,
         from_date: datetime.date,
         to_date: datetime.date,
-        access_token: str = Depends(deps.get_jwt),
-        model_ids: DatasetIds = Depends(list_path_param),
-        db: Session = Depends(deps.get_db),
+        access_token: deps.AccessToken,
+        model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+        db: deps.DbSession,
         formatting: Literal["JSON", "JSON-LD"] = "JSON-LD"
 ):
     """
@@ -74,7 +97,7 @@ def calculate_gdd_fc(
         access_token=access_token,
         start_date=from_date,
         end_date=to_date,
-        variables=["temperature_2m_max"]
+        variables=["temperature_2m_max", "temperature_2m_min"]
     )
 
     # Fetch the disease models from the DB
@@ -107,9 +130,9 @@ def calculate_risk_index_fc(
         parcel_id: str,
         from_date: datetime.date,
         to_date: datetime.date,
-        access_token: str = Depends(deps.get_jwt),
-        model_ids: DatasetIds = Depends(list_path_param),
-        db: Session = Depends(deps.get_db),
+        access_token: deps.AccessToken,
+        model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+        db: deps.DbSession,
         formatting: Literal["JSON", "JSON-LD"] = "JSON-LD"
 ):
     """
@@ -137,26 +160,14 @@ def calculate_risk_index_fc(
         )
 
     # Fetch the pest models from the database AND fetch a unique list of the units they require
-    variables_for_weather_data_call = []
-    pest_models_db = []
-    for pest_id in model_ids.ids:
-        pest_model_db = crud.pest_model.get(db=db, id=pest_id)
-        if not pest_model_db:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, model with ID {} does not exist".format(pest_id)
-            )
-
-        pest_models_db.append(pest_model_db)
-
-        # Appends the list of units
-        list_of_values = list(set([condition.unit.name for rule in pest_model_db.rules for condition in rule.conditions]))
-
-        variables_for_weather_data_call += list_of_values
+    pest_models_db = _pest_models(db, model_ids)
+    variables_for_weather_data_call = [name for pm in pest_models_db for name in _condition_units(pm)]
 
     lat, lon = fetch_parcel_lat_lon(parcel_fc)
 
-    variables_for_weather_data_call_openmeteo = [openmeteo_friendly_variables[var_name] for var_name in variables_for_weather_data_call]
+    variables_for_weather_data_call_openmeteo = [
+        openmeteo_friendly_variables[var_name] for var_name in variables_for_weather_data_call
+    ]
 
     # Now that we have a (lat,lon) pair, we can query the weather service for weather data
     weather_data = fetch_weather_data(
@@ -180,10 +191,10 @@ def calculate_risk_index_fc(
 @router.get("/{model_ids}/risk-index/forecast/", dependencies=[Depends(deps.get_jwt)])
 def calculate_risk_index_including_forecast(
     parcel_id: int,
-    past_days: int = 0,
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession,
+    past_days: int = settings.OPEN_METEO_MIN_PAST_DAYS,
     forecast_days: int = 7,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db),
     formatting: Literal["JSON", "JSON-LD"] = "JSON-LD",
 ):
     """
@@ -221,30 +232,8 @@ def calculate_risk_index_including_forecast(
         )
 
     # Fetch the pest models from the database AND fetch a unique list of the units they require
-    variables_for_weather_data_call = []
-    pest_models_db = []
-    for pest_id in model_ids.ids:
-        pest_model_db = crud.pest_model.get(db=db, id=pest_id)
-        if not pest_model_db:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, model with ID {} does not exist".format(pest_id),
-            )
-
-        pest_models_db.append(pest_model_db)
-
-        # Appends the list of units
-        list_of_values = list(
-            set(
-                [
-                    condition.unit.name
-                    for rule in pest_model_db.rules
-                    for condition in rule.conditions
-                ]
-            )
-        )
-
-        variables_for_weather_data_call += list_of_values
+    pest_models_db = _pest_models(db, model_ids)
+    variables_for_weather_data_call = [name for pm in pest_models_db for name in _condition_units(pm)]
 
     hourly_fields = [
         openmeteo_friendly_variables[var_name]
@@ -282,19 +271,20 @@ def calculate_risk_index_including_forecast(
 @router.get("/{model_ids}/risk-index/forecast/weather-service/", dependencies=[Depends(deps.is_using_gatekeeper)])
 def risk_index_forecast_wd(
     parcel_id: str,
-    access_token: str = Depends(deps.get_jwt),
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db),
+    access_token: deps.AccessToken,
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession,
     formatting: Literal["JSON", "JSON-LD"] = "JSON-LD",
 ):
-    """
-    Calculates pest risk index forecast for a parcel using weather service data via gatekeeper.
+    """Calculates pest risk index forecast for a parcel using weather service data via gatekeeper.
+
     Gatekeeper only — returns 403 if USING_GATEKEEPER is disabled.
 
     Path:    model_ids         — comma-separated pest model UUIDs
     Query:   parcel_id         — UUID of the parcel to fetch location from
              formatting        — "JSON-LD" (default): ObservationCollection graph with full linked-data context
-                                 "JSON": plain summary object { result_time, models: [{ name, location, observations: [{ timestamp, risk }] }] }
+                                 "JSON": plain summary object { result_time, models: [{ name, location,
+                                 observations: [{ timestamp, risk }] }] }
     Returns: 200 with risk classifications per model per forecast timestamp
              403 if USING_GATEKEEPER is disabled
              400 if parcel does not exist, any model UUID does not exist, or weather service call fails
@@ -318,16 +308,7 @@ def risk_index_forecast_wd(
     )
 
     # Fetch the pest models from the database
-    pest_models_db = []
-    for pest_id in model_ids.ids:
-        pest_model_db = crud.pest_model.get(db=db, id=pest_id)
-        if not pest_model_db:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, model with ID {} does not exist".format(pest_id),
-            )
-
-        pest_models_db.append(pest_model_db)
+    pest_models_db = _pest_models(db, model_ids)
 
     calculation_results = calculate_risk_index_forecast_wd(
         parcel=parcel_fc, pest_models=pest_models_db, df=weather_data, formatting=formatting
@@ -336,13 +317,15 @@ def risk_index_forecast_wd(
     return calculation_results
 
 
-@router.get("/{model_ids}/risk-index/forecast/weather-service/offline/", dependencies=[Depends(deps.is_offline_deployment)])
+@router.get(
+    "/{model_ids}/risk-index/forecast/weather-service/offline/", dependencies=[Depends(deps.is_offline_deployment)]
+)
 def risk_index_forecast_wd_offline(
     latitude: float,
     longitude: float,
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession,
     past_days: int = 30,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db),
     formatting: Literal["JSON", "JSON-LD"] = "JSON-LD",
 ):
     """
@@ -355,7 +338,8 @@ def risk_index_forecast_wd_offline(
              longitude         — WGS-84 longitude
              past_days         — days of history to fetch (1–92, default 30)
              formatting        — "JSON-LD" (default): ObservationCollection graph with full linked-data context
-                                 "JSON": plain summary object { result_time, models: [{ name, location, observations: [{ timestamp, risk }] }] }
+                                 "JSON": plain summary object { result_time, models: [{ name, location,
+                                 observations: [{ timestamp, risk }] }] }
     Returns: 200 with risk classifications per model per hour in the requested window
              403 if OFFLINE_DEPLOYMENT is disabled
              400 if past_days out of range, any model UUID does not exist, or weather service call fails
@@ -368,23 +352,8 @@ def risk_index_forecast_wd_offline(
             detail="Error, past_days must be between 1 and {}".format(settings.OPEN_METEO_MAX_PAST_DAYS),
         )
 
-    pest_models_db = []
-    variables_for_weather_data_call = []
-    for pest_id in model_ids.ids:
-        pest_model_db = crud.pest_model.get(db=db, id=pest_id)
-        if not pest_model_db:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, model with ID {} does not exist".format(pest_id),
-            )
-        pest_models_db.append(pest_model_db)
-
-        unit_names = list(set(
-            condition.unit.name
-            for rule in pest_model_db.rules
-            for condition in rule.conditions
-        ))
-        variables_for_weather_data_call += unit_names
+    pest_models_db = _pest_models(db, model_ids)
+    variables_for_weather_data_call = [name for pm in pest_models_db for name in _condition_units(pm)]
 
     hourly_fields = list(set(
         openmeteo_friendly_variables[name]

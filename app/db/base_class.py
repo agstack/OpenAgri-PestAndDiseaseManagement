@@ -1,3 +1,5 @@
+"""The base class of the database models."""
+
 from typing import Any
 
 from sqlalchemy import inspect
@@ -6,6 +8,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
+    """Base of every model; a model's table is named after its class unless it sets __tablename__."""
     id: Any
     __name__: str
 

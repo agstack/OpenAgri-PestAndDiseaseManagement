@@ -1,13 +1,14 @@
 """
 Unit tests for app/utils/fuzzy_risk.py and app/utils/fuzzy_config.py.
-Uses other/weather_data.xlsx as sample input.
+Uses two years of generated daily weather as sample input (the sample workbook these tests were first written
+with, other/weather_data.xlsx, was never added to the repository).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -23,7 +24,6 @@ from utils.fuzzy_risk import (
     _definition_to_rules,
 )
 
-WEATHER_XLSX = Path("other/weather_data.xlsx")
 
 
 # ─── fixtures ────────────────────────────────────────────────────────────────
@@ -37,9 +37,20 @@ class FakeThreatModel:
 
 @pytest.fixture(scope="module")
 def raw_weather() -> pd.DataFrame:
-    df = pd.read_excel(WEATHER_XLSX)
-    df["date"] = pd.to_datetime(df["date"])
-    return df
+    """Two years of daily weather for a temperate place: a seasonal temperature curve with day-to-day noise,
+    humid and rainy spells, always the same (fixed seed)."""
+    rs = np.random.RandomState(2024)
+    dates = pd.date_range("2024-01-01", "2025-12-31", freq="D")
+    days = len(dates)
+    mean = 11 - 9 * np.cos(2 * np.pi * (dates.dayofyear.values - 15) / 365) + rs.normal(0, 2.5, days)
+    spread = np.abs(rs.normal(9, 3, days)) + 1
+    return pd.DataFrame({
+        "date": dates,
+        "temp_max": np.round(mean + spread / 2, 1),
+        "temp_min": np.round(mean - spread / 2, 1),
+        "humidity": np.clip(np.round(76 + rs.normal(0, 14, days), 1), 15, 100),
+        "rainfall": np.round(np.where(rs.rand(days) < 0.35, rs.exponential(6, days), 0.0), 1),
+    })
 
 
 @pytest.fixture(scope="module")

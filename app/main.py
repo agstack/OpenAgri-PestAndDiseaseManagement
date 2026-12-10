@@ -1,3 +1,5 @@
+"""The FastAPI application: routes, CORS, and what happens at start-up and shut-down."""
+
 from contextlib import asynccontextmanager
 
 from apscheduler.jobstores.memory import MemoryJobStore
@@ -18,7 +20,10 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(fa: FastAPI):
+async def lifespan(_app: FastAPI):
+    """At start-up: fills a new database, registers the endpoints with GateKeeper (when used) and starts
+    the nightly weather job; at shut-down: stops the job.
+    """
     if settings.DISABLE_AUTH:
         logger.warning("DISABLE_AUTH=True — all authentication is disabled. Do not use in production.")
     init_db()

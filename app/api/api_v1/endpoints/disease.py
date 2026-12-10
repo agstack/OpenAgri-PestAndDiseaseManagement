@@ -1,18 +1,35 @@
+"""Pests and diseases with their growing-degree-day stages, used by the GDD calculation."""
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 
 import crud
 from api import deps
 from schemas import ListDisease, InputDisease, DiseaseDB, Message, CreateDisease, UpdateDiseaseModel
+from schemas.disease import eppo_code_problem
 from pydantic import UUID4
 
 from http import HTTPStatus
 
 router = APIRouter()
 
+
+def _save_failed(error: SQLAlchemyError) -> HTTPException:
+    """The HTTP error for a failed save; the crud layer has already rolled back, so nothing was stored."""
+    if isinstance(error, (DataError, IntegrityError)):
+        return HTTPException(
+            status_code=422,
+            detail="The database refused one of the values; nothing was saved.",
+        )
+    return HTTPException(
+        status_code=500,
+        detail="A database error occurred; nothing was saved. Please try again.",
+    )
+
+
 @router.get("/", response_model=ListDisease, dependencies=[Depends(deps.get_jwt)])
 def get_all_diseases(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> ListDisease:
     """
     Returns a list of all diseases
@@ -25,37 +42,28 @@ def get_all_diseases(
 @router.post("/", response_model=DiseaseDB, dependencies=[Depends(deps.get_jwt)])
 def create_disease(
         input_obj: InputDisease,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> DiseaseDB:
+    """Create a new disease with its GDD points, all in one transaction.
+
+    Name, description and each GDD point's descriptor are trimmed and can't be empty; the EPPO code is
+    5 or 6 capital letters or digits. GDD points: start and end between 0 and 100,000, end greater than
+    start (checked by the schema).
     """
-    Create a new disease
-    """
 
-    # Check whether start and end are properly assigned
-    for gdd_point in input_obj.gdd_points:
-        if gdd_point.end < gdd_point.start:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, gdd intervals for growth period must start with lower value "
-                       "and end with higher one: {}".format(gdd_point)
-            )
-
-        if gdd_point.start < 0 or gdd_point.end < 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Error, negative values for GDD are not allowed"
-            )
-
-    disease_db = crud.disease.create_with_gdd_points(
-        db=db,
-        disease_schema=CreateDisease(
-            name=input_obj.name,
-            eppo_code=input_obj.eppo_code,
-            base_gdd=input_obj.base_gdd,
-            description=input_obj.description
-        ),
-        gdd_points=input_obj.gdd_points
-    )
+    try:
+        disease_db = crud.disease.create_with_gdd_points(
+            db=db,
+            disease_schema=CreateDisease(
+                name=input_obj.name,
+                eppo_code=input_obj.eppo_code,
+                base_gdd=input_obj.base_gdd,
+                description=input_obj.description
+            ),
+            gdd_points=input_obj.gdd_points
+        )
+    except SQLAlchemyError as e:
+        raise _save_failed(e) from e
 
     return disease_db
 
@@ -63,7 +71,7 @@ def create_disease(
 @router.get("/{disease_name}/", response_model=DiseaseDB, dependencies=[Depends(deps.get_jwt)])
 def get_by_name(
         disease_name: str,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> DiseaseDB:
     """
     Returns a disease by name, if it exists
@@ -82,7 +90,7 @@ def get_by_name(
 @router.delete("/{disease_id}/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def remove_disease(
         disease_id: UUID4,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Remove a disease by ID
@@ -96,7 +104,8 @@ def remove_disease(
             detail="Error, disease with ID {} does not exist".format(disease_id)
         )
 
-    crud.disease.remove(db=db, id=disease_id)
+    if not crud.disease.remove(db=db, id=disease_id):
+        raise deps.database_error("delete the pest")
 
     response_obj = Message(message="Successfully removed disease with ID {}".format(disease_id))
 
@@ -106,10 +115,13 @@ def remove_disease(
 def patch_disease(
         disease_id: UUID4,
         disease_model: UpdateDiseaseModel,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ):
     """
     Patch an existing disease by passing values that should be updated
+
+    The same checks as on create. A changed EPPO code must be 5 or 6 capital letters or digits; an
+    unchanged one is kept as it is, so pests saved before this check can still be edited.
     """
 
     disease_db = crud.disease.get(db=db, id=disease_id)
@@ -122,6 +134,15 @@ def patch_disease(
 
     disease_unpacked = disease_model.model_dump(exclude_unset=True)
 
-    _ = crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
+    new_eppo_code = disease_unpacked.get("eppo_code")
+    if new_eppo_code is not None and new_eppo_code != (disease_db.eppo_code or "").strip():
+        problem = eppo_code_problem(new_eppo_code)
+        if problem:
+            raise HTTPException(status_code=422, detail=problem)
+
+    try:
+        crud.disease.update_with_gdd_points_overwrite(db=db, db_obj=disease_db, obj_in=disease_unpacked)
+    except SQLAlchemyError as e:
+        raise _save_failed(e) from e
 
     return

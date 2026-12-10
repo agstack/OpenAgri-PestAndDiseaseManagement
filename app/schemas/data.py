@@ -1,3 +1,5 @@
+"""Schemas of weather data."""
+
 from typing import Optional, List
 
 from pydantic import BaseModel, ConfigDict
@@ -5,9 +7,11 @@ import datetime
 
 
 class Temp(BaseModel):
+    """Base of the weather data schemas."""
     pass
 
 class CreateData(Temp):
+    """One weather reading to upload; date and time are required, every value may be null."""
     model_config = ConfigDict(from_attributes=True)
 
     date: datetime.date
@@ -40,6 +44,7 @@ class CreateData(Temp):
     solar_irradiance_copernicus: Optional[float]
 
 class NewCreateData(Temp):
+    """One weather reading from Open-Meteo: the values it provides."""
     model_config = ConfigDict(from_attributes=True)
 
     date: datetime.date
@@ -57,9 +62,11 @@ class NewCreateData(Temp):
     soil_temperature_40cm: Optional[float]
 
 class DataDB(CreateData):
+    """A stored weather reading."""
     id: int
 
 class ListData(BaseModel):
+    """A list of stored weather readings."""
     list_of_data: List[DataDB]
 
     model_config = ConfigDict(from_attributes=True)

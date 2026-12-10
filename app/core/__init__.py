@@ -1,2 +1,5 @@
+"""The service's settings."""
+
 from .config import settings
-from .security import *
+
+__all__ = ["settings"]

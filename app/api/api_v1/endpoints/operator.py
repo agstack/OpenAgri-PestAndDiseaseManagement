@@ -1,5 +1,6 @@
+"""The comparison operators (>, <, >=, <=, ==, !=) that rule conditions can use."""
+
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -9,11 +10,9 @@ router = APIRouter()
 
 @router.get("/", response_model=Operators, dependencies=[Depends(deps.get_jwt)])
 def get_all_operators(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Operators:
-    """
-    Returns all operators that can be used.
-    """
+    """Returns all operators that can be used."""
 
     operators_db = crud.operator.get_all(db=db)
 

@@ -10,16 +10,14 @@ calculate_fuzzy_risk(weather_df, threat_models) → results DataFrame
 from __future__ import annotations
 
 import datetime
+import functools
+import logging
 import uuid
-import warnings
 from typing import Any, List, Optional
 
 import numpy as np
-import openmeteo_requests
 import pandas as pd
-import requests_cache
 from fastapi import HTTPException
-from retry_requests import retry
 from sqlalchemy.orm import Session
 
 import crud
@@ -36,10 +34,13 @@ from utils.fuzzy_config import (
     PHENO_FUZZY_MARGIN_FRAC,
     WETNESS_HOURS_BY_RH,
     WETNESS_HOURS_BY_RAIN,
+    OPEN_METEO_ARCHIVE_LAG_DAYS,
+    OBSERVED_SEASON_CACHE_SIZE,
 )
+from utils.data import fetch_archive_hourly_for_range, fetch_forecast_hourly_for_range, open_meteo_client
 from core.config import settings
 
-warnings.filterwarnings("ignore")
+logger = logging.getLogger(__name__)
 
 _RISK_SCORE_MAP = {
     "critical": 100,
@@ -169,6 +170,7 @@ def _trapezoid(x: float, a: float, b: float, c: float, d: float) -> float:
 
 
 def membership_humidity(h: float, lo: float, hi: float) -> float:
+    """How far humidity h fits the range [lo, hi], from 0 to 1, with a sloped edge on each side."""
     if lo == 0.0 and hi == 100.0:
         return 1.0
     width      = max(hi - lo, 5.0)
@@ -177,6 +179,7 @@ def membership_humidity(h: float, lo: float, hi: float) -> float:
 
 
 def membership_temp(t: float, lo: float, hi: float) -> float:
+    """How far temperature t fits the range [lo, hi], from 0 to 1, with sloped edges of at least 1.5 °C."""
     if lo <= -900 and hi >= 900:
         return 1.0
     width      = max(hi - lo, 2.0)
@@ -185,12 +188,18 @@ def membership_temp(t: float, lo: float, hi: float) -> float:
 
 
 def membership_rainfall(r_cum_3d: float, rain_min: float) -> float:
+    """How far the 3-day rain fits a rule asking for at least rain_min: full from rain_min to three times
+    it, sloping to nothing at 0.4 and 6 times it.
+    """
     if rain_min == 0.0:
         return 1.0
     return _trapezoid(r_cum_3d, rain_min * 0.4, rain_min, rain_min * 3, rain_min * 6)
 
 
 def membership_phenology(gdd_now: float, lo: float, hi: float) -> float:
+    """How far the season's degree days are inside the pest's window [lo, hi], from 0 to 1, with a margin
+    of PHENO_FUZZY_MARGIN_FRAC of its width on each side.
+    """
     width  = hi - lo
     margin = width * PHENO_FUZZY_MARGIN_FRAC
     if lo <= gdd_now <= hi:
@@ -206,19 +215,8 @@ def membership_phenology(gdd_now: float, lo: float, hi: float) -> float:
 # PER-DAY SCORING
 # ─────────────────────────────────────────────────────────────────────────────
 
-def score_day(
-    weather_row: pd.Series,
-    rules_pest:  list[dict],
-    pest_key:    str,
-    pest_params: dict,
-) -> dict:
-    """Mamdani fuzzy inference for one (pest, day) pair.
-
-    rules_pest: list of dicts with hum_lo/hi, temp_lo/hi, rain_min, risk_score, risk
-    pest_key:   scientific_name — used for pathogen genus detection
-    pest_params: bio_params dict from ThreatModel.definition
-    """
-    t_raw         = float(weather_row["temp_avg"])
+def _lethal_temperature(t_raw: float, pest_params: dict) -> Optional[dict]:
+    """The day's result when its mean temperature is beyond the pest's lethal limits, else None."""
     t_lethal_max_p = pest_params.get("t_lethal_max")
     t_lethal_min_p = pest_params.get("t_lethal_min")
 
@@ -234,8 +232,15 @@ def score_day(
             "risk_class": "Low",
             "detail":     f"T={t_raw:.1f}°C < t_lethal_min={t_lethal_min_p}°C",
         }
+    return None
 
-    # Phenological gating
+
+def _phenology_window(weather_row: pd.Series, pest_params: dict) -> tuple[float, Any, Any]:
+    """(degree days of the season so far, window start, window end) for the pest's phenological gate.
+
+    The window comes from fractions of the annual degree-day total when the pest has them and the total is known,
+    else from fixed degree-day limits; (gdd, None, None) when the pest has neither.
+    """
     pheno_lo = pest_params.get("pheno_lo")
     pheno_hi = pest_params.get("pheno_hi")
     frac_lo  = pest_params.get("pheno_frac_lo")
@@ -249,31 +254,19 @@ def score_day(
     gdd_ref = float(weather_row.get(ref_col_pest, weather_row.get("gdd_annual_ref", 0)))
 
     if frac_lo is not None and frac_hi is not None and gdd_ref > 0:
-        lo_pheno = frac_lo * gdd_ref
-        hi_pheno = frac_hi * gdd_ref
-    elif pheno_lo is not None and pheno_hi is not None:
-        lo_pheno = pheno_lo
-        hi_pheno = pheno_hi
-    else:
-        lo_pheno = hi_pheno = None
+        return gdd_now, frac_lo * gdd_ref, frac_hi * gdd_ref
+    if pheno_lo is not None and pheno_hi is not None:
+        return gdd_now, pheno_lo, pheno_hi
+    return gdd_now, None, None
 
-    if lo_pheno is not None and hi_pheno is not None:
-        mu_pheno = (
-            1.0 if hi_pheno >= 9000
-            else membership_phenology(gdd_now, lo_pheno, hi_pheno)
-        )
-        if mu_pheno == 0.0:
-            return {
-                "score":      0.0,
-                "risk_class": "Out of season",
-                "detail":     f"GDD={gdd_now:.0f} outside [{lo_pheno:.0f},{hi_pheno:.0f}]",
-            }
-    else:
-        mu_pheno = 1.0
 
-    # Weather input selection: fungi/bacteria use 7d MA; insects use daily
-    is_pathogen = any(kw in pest_key for kw in _PATHOGEN_KEYWORDS)
-    if is_pathogen:
+def _effective_weather(weather_row: pd.Series, pest_key: str) -> tuple[Any, Any, Any, int]:
+    """(temperature, humidity, rain, days in a humid streak) the rules are applied to.
+
+    Fungi and bacteria (recognised by genus) react to the 7-day averages and a streak of days at 70% humidity
+    or more; insects to the day itself and a streak at 60% or more. Rain is the 3-day total for both.
+    """
+    if any(kw in pest_key for kw in _PATHOGEN_KEYWORDS):
         t_eff      = weather_row.get("temp_avg_7d",  weather_row["temp_avg"])
         h_eff      = weather_row.get("humidity_7d",  weather_row["humidity"])
         r_eff      = weather_row.get("rain_3d",      weather_row["rainfall"])
@@ -283,10 +276,12 @@ def score_day(
         h_eff      = weather_row["humidity"]
         r_eff      = weather_row.get("rain_3d", weather_row["rainfall"])
         streak_col = "streak_hum60"
+    return t_eff, h_eff, r_eff, int(weather_row.get(streak_col, 0))
 
-    streak = int(weather_row.get(streak_col, 0))
 
-    # Fuzzification + Mamdani AND aggregation
+def _activated_rules(rules_pest: list[dict], t_eff, h_eff, r_eff) -> list[tuple]:
+    """(degree of truth, risk score, risk label) of every rule the day's weather fits to more than FUZZY_MIN_MU:
+    the least of its temperature, humidity and rain memberships (Mamdani AND)."""
     activated = []
     for rule in rules_pest:
         mu_t = membership_temp(t_eff,  rule["temp_lo"], rule["temp_hi"])
@@ -295,25 +290,24 @@ def score_day(
         mu   = min(mu_t, mu_h, mu_r)
         if mu > FUZZY_MIN_MU:
             activated.append((mu, rule["risk_score"], rule["risk"]))
+    return activated
 
-    if not activated:
-        return {"score": 0.0, "risk_class": "Low", "detail": "no active rules"}
 
-    # Weighted defuzzification
-    total_mu = sum(m for m, _, _ in activated)
-    score    = sum(m * s for m, s, _ in activated) / total_mu
-
-    # Streak penalty
+def _after_streak(score: float, streak: int, pest_params: dict) -> float:
+    """The score lowered when the humid streak is shorter than the pest needs (min_streak days)."""
     min_streak = pest_params.get("min_streak") or 1
-    if streak < min_streak:
-        if min_streak >= 2:
-            streak_factor = streak / max(min_streak, 1)
-        else:
-            streak_factor = max(STREAK_MIN_FACTOR, streak / max(min_streak, 1))
-        score *= streak_factor
+    if streak >= min_streak:
+        return score
+    if min_streak >= 2:
+        streak_factor = streak / max(min_streak, 1)
+    else:
+        streak_factor = max(STREAK_MIN_FACTOR, streak / max(min_streak, 1))
+    return score * streak_factor
 
-    # Mills-type leaf-wetness gate
-    wh           = float(weather_row.get("wetness_h", 0))
+
+def _after_leaf_wetness(score: float, wh: float, pest_params: dict) -> float:
+    """The score kept below Critical, or High, when the leaves were wet for fewer hours than the pest needs for
+    that level (Mills-type gate)."""
     min_wh_crit  = pest_params.get("min_wetness_hours_critical")
     min_wh_high  = pest_params.get("min_wetness_hours_high")
 
@@ -328,23 +322,72 @@ def score_day(
             and score >= RISK_THRESHOLD_HIGH
             and wh < float(min_wh_high)):
         score = min(score, float(RISK_THRESHOLD_HIGH) - 0.1)
+    return score
+
+
+def _risk_class(score: float) -> str:
+    """Critical, High, Moderate or Low, by the thresholds in fuzzy_config."""
+    if score >= RISK_THRESHOLD_CRITICAL:
+        return "Critical"
+    if score >= RISK_THRESHOLD_HIGH:
+        return "High"
+    if score >= RISK_THRESHOLD_MODERATE:
+        return "Moderate"
+    return "Low"
+
+
+def score_day(
+    weather_row: pd.Series,
+    rules_pest:  list[dict],
+    pest_key:    str,
+    pest_params: dict,
+) -> dict:
+    """Mamdani fuzzy inference for one (pest, day) pair.
+
+    rules_pest: list of dicts with hum_lo/hi, temp_lo/hi, rain_min, risk_score, risk
+    pest_key:   scientific_name — used for pathogen genus detection
+    pest_params: bio_params dict from ThreatModel.definition
+    """
+    t_raw = float(weather_row["temp_avg"])
+    lethal = _lethal_temperature(t_raw, pest_params)
+    if lethal:
+        return lethal
+
+    # Phenological gating
+    gdd_now, lo_pheno, hi_pheno = _phenology_window(weather_row, pest_params)
+    if lo_pheno is not None and hi_pheno is not None:
+        mu_pheno = (
+            1.0 if hi_pheno >= 9000
+            else membership_phenology(gdd_now, lo_pheno, hi_pheno)
+        )
+        if mu_pheno == 0.0:
+            return {
+                "score":      0.0,
+                "risk_class": "Out of season",
+                "detail":     f"GDD={gdd_now:.0f} outside [{lo_pheno:.0f},{hi_pheno:.0f}]",
+            }
+    else:
+        mu_pheno = 1.0
+
+    # Fuzzification + Mamdani AND aggregation
+    t_eff, h_eff, r_eff, streak = _effective_weather(weather_row, pest_key)
+    activated = _activated_rules(rules_pest, t_eff, h_eff, r_eff)
+    if not activated:
+        return {"score": 0.0, "risk_class": "Low", "detail": "no active rules"}
+
+    # Weighted defuzzification, then the streak and leaf-wetness limits
+    total_mu = sum(m for m, _, _ in activated)
+    score    = sum(m * s for m, s, _ in activated) / total_mu
+    score    = _after_streak(score, streak, pest_params)
+    wh       = float(weather_row.get("wetness_h", 0))
+    score    = _after_leaf_wetness(score, wh, pest_params)
 
     # Phenological scaling + classification
     score = min(100.0, round(score * mu_pheno, 1))
-
-    if score >= RISK_THRESHOLD_CRITICAL:
-        risk_class = "Critical"
-    elif score >= RISK_THRESHOLD_HIGH:
-        risk_class = "High"
-    elif score >= RISK_THRESHOLD_MODERATE:
-        risk_class = "Moderate"
-    else:
-        risk_class = "Low"
-
     best = max(activated, key=lambda x: x[0])
     return {
         "score":      score,
-        "risk_class": risk_class,
+        "risk_class": _risk_class(score),
         "detail": (
             f"best_rule={best[2]} mu={best[0]:.2f} "
             f"mu_pheno={mu_pheno:.2f} streak={streak}d wh={wh:.0f}h"
@@ -382,11 +425,15 @@ def _definition_to_rules(definition: dict) -> list[dict]:
 def calculate_fuzzy_risk(
     weather_df:    pd.DataFrame,
     threat_models: list[Any],
+    score_from:    Optional[datetime.date] = None,
 ) -> pd.DataFrame:
     """Run the fuzzy risk model for all threat models over the weather period.
 
     threat_models: objects with .scientific_name, .common_name, .definition
                    (.definition is a dict with 'bio_params' and 'fuzzy_rules')
+    score_from:    first day to score (default: every day). Earlier days only feed
+                   the degree-day totals, the annual reference and the moving
+                   averages; no risk is returned for them.
 
     Returns DataFrame with columns:
       date, scientific_name, common_name, risk_score, risk_class, detail
@@ -396,6 +443,8 @@ def calculate_fuzzy_risk(
         for tm in threat_models
     }
     enriched = compute_features(weather_df, extra_t_bases=extra_t_bases)
+    if score_from is not None:
+        enriched = enriched[pd.to_datetime(enriched["date"]) >= pd.Timestamp(score_from)]
 
     results = []
     for tm in threat_models:
@@ -456,9 +505,7 @@ def _openmeteo_to_daily_df(latitude: float, longitude: float, days_ahead: int) -
     if days_ahead > settings.OPEN_METEO_MAX_FORECAST_DAYS:
         days_ahead = settings.OPEN_METEO_MAX_FORECAST_DAYS
 
-    cache_sess = requests_cache.CachedSession(".cache", expire_after=3600)
-    retry_sess = retry(cache_sess, retries=3, backoff_factor=0.2)
-    client     = openmeteo_requests.Client(session=retry_sess)
+    client = open_meteo_client(expire_after=3600, retries=3)
 
     try:
         responses = client.weather_api(
@@ -471,7 +518,8 @@ def _openmeteo_to_daily_df(latitude: float, longitude: float, days_ahead: int) -
             },
         )
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"OpenMeteo error: {e}")
+        logger.warning("Open-Meteo forecast for (%s, %s) failed: %s", latitude, longitude, e)
+        raise HTTPException(status_code=502, detail=f"OpenMeteo error: {e}") from e
     finally:
         client.session.close()
 
@@ -516,6 +564,89 @@ def _hourly_df_to_daily(df: pd.DataFrame) -> pd.DataFrame:
         rainfall=("rainfall", "sum"),
     ).reset_index()
     daily["date"] = pd.to_datetime(daily["date"])
+    return daily.sort_values("date").reset_index(drop=True)
+
+
+# Hourly variables the risk engine reads: temperature, humidity and rainfall
+_RISK_HOURLY_FIELDS = ["temperature_2m", "relative_humidity_2m", "precipitation"]
+
+
+def _season_start(day: datetime.date) -> datetime.date:
+    """First day of the degree-day season that day falls in: 1 January, or the
+    first of GDD_RESET_MONTH, as _gdd_season_key counts seasons."""
+    reset_month = settings.GDD_RESET_MONTH
+    year = day.year if day.month >= reset_month else day.year - 1
+    return datetime.date(year, reset_month, 1)
+
+
+def _observed_daily_df(
+    latitude:  float,
+    longitude: float,
+    first_day: datetime.date,
+    last_day:  datetime.date,
+) -> pd.DataFrame:
+    """Observed daily weather for scoring the days from first_day on.
+
+    Runs from the start of the season before the one first_day falls in up to
+    last_day. compute_features then counts the degree days of the current season
+    from its first day (1 January by default), and takes the total of the
+    previous, complete season as the annual reference of the phenological gate.
+
+    Days at least OPEN_METEO_ARCHIVE_LAG_DAYS old come from the OpenMeteo archive
+    in one request; later ones, which the archive may not hold yet, from the past
+    days of the forecast API, so that no day is missing. Days without a
+    temperature are left out. Nothing is stored.
+
+    Results are kept in memory per location, period and current date, so asking
+    again the same day (other threats, other days ahead) fetches nothing new.
+    """
+    season_start = _season_start(first_day)
+    return _observed_daily_df_cached(
+        round(float(latitude), 4),
+        round(float(longitude), 4),
+        season_start.replace(year=season_start.year - 1),
+        last_day,
+        datetime.date.today(),
+    ).copy()
+
+
+@functools.lru_cache(maxsize=OBSERVED_SEASON_CACHE_SIZE)
+def _observed_daily_df_cached(
+    latitude:   float,
+    longitude:  float,
+    start_date: datetime.date,
+    end_date:   datetime.date,
+    today:      datetime.date,
+) -> pd.DataFrame:
+    """Fetching behind _observed_daily_df. The result is shared through the cache: do not change it."""
+    archive_end = min(end_date, today - datetime.timedelta(days=OPEN_METEO_ARCHIVE_LAG_DAYS))
+    recent_start = max(start_date, archive_end + datetime.timedelta(days=1))
+
+    parts = []
+    if start_date <= archive_end:
+        hourly = fetch_archive_hourly_for_range(
+            latitude, longitude, start_date, archive_end,
+            hourly_fields=_RISK_HOURLY_FIELDS,
+            disk_cache=False,  # the range moves every day; the memory cache holds it instead
+        )
+        parts.append((_hourly_df_to_daily(hourly), start_date, archive_end))
+    if recent_start <= end_date:
+        hourly = fetch_forecast_hourly_for_range(
+            latitude, longitude, recent_start, end_date,
+            hourly_fields=_RISK_HOURLY_FIELDS,
+        )
+        parts.append((_hourly_df_to_daily(hourly), recent_start, end_date))
+
+    # Keep each source to its own days: the archive is asked for whole local days
+    # but the hours are labelled in UTC, which can spill into a neighbouring day.
+    frames = [
+        daily[(daily["date"] >= pd.Timestamp(lo)) & (daily["date"] <= pd.Timestamp(hi))]
+        for daily, lo, hi in parts
+    ]
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        return pd.DataFrame(columns=["date", "temp_max", "temp_min", "humidity", "rainfall"])
+    daily = pd.concat(frames, ignore_index=True).dropna(subset=["temp_max", "temp_min"])
     return daily.sort_values("date").reset_index(drop=True)
 
 

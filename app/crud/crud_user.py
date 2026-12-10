@@ -1,3 +1,5 @@
+"""Database operations on the service's own user accounts."""
+
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -10,10 +12,13 @@ from schemas import UserCreate, UserUpdate
 
 class CrudUser(CRUDBase[User, UserCreate, UserUpdate]):
 
+    """User accounts (used without GateKeeper)."""
     def get_by_email(self, db: Session, email: str) -> Optional[User]:
+        """The user with this e-mail address, or None."""
         return db.query(User).filter(User.email == email).first()
 
     def authenticate(self, db: Session, email: str, password: str) -> Optional[User]:
+        """The user when the e-mail address and password match, else None."""
         user_db = self.get_by_email(db, email=email)
         if not user_db:
             return None
@@ -21,9 +26,10 @@ class CrudUser(CRUDBase[User, UserCreate, UserUpdate]):
             return None
         return user_db
 
-    def create(self, db: Session, obj_in: UserCreate, **kwargs) -> User:
+    def create(self, db: Session, obj_in: UserCreate) -> Optional[User]:
+        """Saves a new user with the password hashed; None when the database refuses it."""
         obj_in.password = get_password_hash(obj_in.password)
-        return super().create(db=db, obj_in=obj_in, **kwargs)
+        return super().create(db=db, obj_in=obj_in)
 
 
 user = CrudUser(User)

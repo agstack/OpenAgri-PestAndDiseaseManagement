@@ -175,7 +175,7 @@ class TestParcelAPI:
 
         mock_crud = mocker.patch(self.CRUD_PATCH_TARGET)
         mock_crud.parcel.get.return_value = mock_parcel_db_obj
-        mock_crud.parcel.remove.return_value = None
+        mock_crud.parcel.remove.return_value = mock_parcel_db_obj  # the deleted row; None means the delete failed
 
         response = client.delete(f"/{parcel_id_to_delete}/")
 

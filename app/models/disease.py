@@ -1,4 +1,6 @@
-from typing import List
+"""Pests and diseases for the growing-degree-day calculation."""
+
+from typing import TYPE_CHECKING, List
 from uuid import uuid4
 
 from sqlalchemy import Column, String, Integer
@@ -7,8 +9,12 @@ from sqlalchemy.orm import Mapped, relationship
 
 from db.base_class import Base
 
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.gddinterval import GDDInterval
+
 
 class Disease(Base):
+    """A pest or disease: its EPPO code, base temperature and GDD stages."""
     __tablename__ = "disease"
     id = Column(UUID(as_uuid=True), primary_key=True, unique=True, nullable=False, default=uuid4)
 

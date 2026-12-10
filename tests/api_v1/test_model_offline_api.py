@@ -320,7 +320,7 @@ class TestFetchWeatherServiceHistoryOffline:
         assert exc_info.value.status_code == 500
         assert "WEATHER_SERVICE_BASE_URL" in exc_info.value.detail
 
-    def test_raises_400_on_request_exception(self, mocker):
+    def test_raises_503_on_request_exception(self, mocker):
         from utils.wdutils import fetch_weather_service_history_weather_data_offline
         from requests import RequestException
         mocker.patch("utils.weather_service_client.requests.post", side_effect=RequestException())
@@ -332,7 +332,7 @@ class TestFetchWeatherServiceHistoryOffline:
                 ["temperature_2m"],
             )
 
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 503
 
     def test_raises_400_on_404(self, mocker):
         from utils.wdutils import fetch_weather_service_history_weather_data_offline
@@ -588,7 +588,7 @@ class TestWeatherServiceClient:
         params = mock.call_args.kwargs["params"]
         assert params["days"] == 3
 
-    def test_raises_400_on_connection_error(self, mocker):
+    def test_raises_503_on_connection_error(self, mocker):
         from utils.weather_service_client import WeatherServiceClient
         from requests import RequestException
         mocker.patch("utils.weather_service_client.requests.post", side_effect=RequestException())
@@ -597,7 +597,7 @@ class TestWeatherServiceClient:
         with pytest.raises(HTTPException) as exc_info:
             client.get_hourly_history(45.0, 14.0, datetime.date(2024, 1, 1), datetime.date(2024, 1, 7), ["temperature_2m"])
 
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 503
 
     def test_raises_400_on_404(self, mocker):
         from utils.weather_service_client import WeatherServiceClient

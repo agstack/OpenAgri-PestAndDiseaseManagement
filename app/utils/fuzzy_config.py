@@ -1,5 +1,5 @@
-"""
-Fuzzy risk engine constants.
+"""Fuzzy risk engine constants.
+
 GDD_RESET_MONTH lives in core.config.Settings so it is env-configurable.
 """
 
@@ -25,6 +25,13 @@ PHENOLOGY_T_BASE = 5.0
 
 # Fraction of phenological window used as soft transition zone at each edge
 PHENO_FUZZY_MARGIN_FRAC = 0.12
+
+# Observed weather for the phenological gate of the Farm Calendar endpoints.
+# The OpenMeteo archive runs a few days behind; days more recent than this are
+# taken from the past days of the forecast API instead.
+OPEN_METEO_ARCHIVE_LAG_DAYS = 7
+# Observed seasons kept in memory (one entry per location, period and day)
+OBSERVED_SEASON_CACHE_SIZE = 64
 
 # Leaf wetness estimation — RH contribution
 # Based on Pedro & Gillespie (1982); Sentelhas et al. (2008)

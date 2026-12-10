@@ -1,6 +1,14 @@
+"""The client for calling the Weather service directly, without GateKeeper (offline installations)."""
+
+import logging
+
 import requests
 from fastapi import HTTPException
 from requests import RequestException
+
+from core.config import WEATHER_SERVICE_TIMEOUT_SECONDS
+
+logger = logging.getLogger(__name__)
 
 
 class WeatherServiceClient:
@@ -32,12 +40,14 @@ class WeatherServiceClient:
                 self._base + path,
                 headers={"Content-Type": "application/json"},
                 json=body,
+                timeout=WEATHER_SERVICE_TIMEOUT_SECONDS,
             )
-        except RequestException:
+        except RequestException as exc:
+            logger.warning("Couldn't reach the Weather service for %s: %s", path, exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Weather service connection error",
-            )
+            ) from exc
         self._check_response(response)
         return response.json()
 
@@ -47,12 +57,14 @@ class WeatherServiceClient:
                 self._base + path,
                 headers={"Content-Type": "application/json"},
                 params=params,
+                timeout=WEATHER_SERVICE_TIMEOUT_SECONDS,
             )
-        except RequestException:
+        except RequestException as exc:
+            logger.warning("Couldn't reach the Weather service for %s: %s", path, exc)
             raise HTTPException(
-                status_code=400,
+                status_code=503,
                 detail="Weather service connection error",
-            )
+            ) from exc
         self._check_response(response)
         return response.json()
 
@@ -65,6 +77,7 @@ class WeatherServiceClient:
         variables: list,
         radius_km: int = 10,
     ) -> dict:
+        """Hourly past weather for a location and period."""
         return self._post(
             "/api/v1/history/hourly/",
             {
@@ -86,6 +99,7 @@ class WeatherServiceClient:
         variables: list,
         radius_km: int = 10,
     ) -> dict:
+        """Daily past weather for a location and period."""
         return self._post(
             "/api/v1/history/daily/",
             {
@@ -104,6 +118,7 @@ class WeatherServiceClient:
         lon: float,
         days: int = 5,
     ) -> dict:
+        """The hourly forecast for a location, `days` ahead."""
         return self._get(
             "/api/v1/forecast/hourly/",
             {"lat": lat, "lon": lon, "days": days},

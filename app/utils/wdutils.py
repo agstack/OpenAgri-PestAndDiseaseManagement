@@ -1,3 +1,7 @@
+"""Weather from the Weather service (through GateKeeper, or directly in an offline installation), and
+the risk index computed from it.
+"""
+
 import datetime
 import uuid
 from typing import Optional
@@ -11,12 +15,13 @@ from core import settings
 from enum import Enum
 from utils.gatekeeper_client import GatekeeperClient
 from utils.weather_service_client import WeatherServiceClient
+from utils.rule_ops import NO_RULE_LEVEL, rule_mask
 
 import pandas as pd
 
-# WEATHER_DATA_API_CALL_URL = str(settings.GATEKEEPER_BASE_URL).strip("/") + "/api/proxy/weather_data"
 
 class TimeUnit(Enum):
+    """Whether weather history is asked for per hour or per day."""
     HOURLY = "hourly"
     DAILY = "daily"
 
@@ -50,6 +55,7 @@ def fetch_weather_data(
         radius_km: int = 10,
         how_often: TimeUnit = TimeUnit.DAILY
 ) -> dict:
+    """Past weather of the Weather service through GateKeeper for a location and period."""
     client = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL))
     return client.get_weather_history(
         access_token=access_token,
@@ -68,6 +74,7 @@ def fetch_weather_service_forecast_weather_data(
     longitude: float,
     access_token: Optional[str] = None,
 ):
+    """The Weather service's 5-day forecast through GateKeeper, as a table with one column per variable."""
     client = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL))
     raw = client.get_weather_forecast(access_token=access_token, lat=latitude, lon=longitude)
     return convert_weather_service_forecast_weather_data_to_dataframe(raw)
@@ -80,6 +87,9 @@ def fetch_weather_service_history_weather_data_offline(
     end_date,
     variables: list,
 ):
+    """Past hourly weather straight from the Weather service (offline installation), as a table; 500 when
+    WEATHER_SERVICE_BASE_URL isn't set.
+    """
     if settings.WEATHER_SERVICE_BASE_URL is None:
         raise HTTPException(
             status_code=500,
@@ -97,6 +107,7 @@ def fetch_weather_service_history_weather_data_offline(
 
 
 def convert_weather_service_history_weather_data_to_dataframe(response_json: dict):
+    """The Weather service's history answer as a table with the service's variable names; 400 when it has no data."""
     openmeteo_to_openagri = {v: k for k, v in openmeteo_friendly_variables.items()}
     rows = []
     for obs in response_json.get("data", []):
@@ -118,6 +129,7 @@ def convert_weather_service_history_weather_data_to_dataframe(response_json: dic
 
 
 def convert_weather_service_forecast_weather_data_to_dataframe(json_data: list):
+    """The Weather service's forecast answer as a table, one column per measurement; 400 when it has no data."""
     df = pd.json_normalize(json_data)
     if df.empty or "timestamp" not in df.columns:
         raise HTTPException(
@@ -137,6 +149,7 @@ def calculate_risk_index_forecast_wd(
     pest_models: list,
     formatting: str = "JSON-LD",
 ):
+    """Risk per time step for each pest model from a Weather service table, as JSON-LD or plain JSON."""
     reverse_dict = {v: k for k, v in openweathermap_friendly_variables.items()}
     df.rename(columns=reverse_dict, inplace=True)
 
@@ -149,27 +162,17 @@ def calculate_risk_index_forecast_wd(
     df = pd.concat([df_owm, df[extra_cols]], axis=1)
 
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * df.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * df.shape[0]
 
         for rule in pm.rules:
-            final_str = "(x['{}'] {} {})".format(
-                rule.conditions[0].unit.name,
-                rule.conditions[0].operator.symbol,
-                rule.conditions[0].value,
-            )
-            for cond in rule.conditions[1:]:
-                final_str = (final_str + " & " + "(x['{}'] {} {})".format(
-                    cond.unit.name, cond.operator.symbol, cond.value
-                )
-                             )
-
-            df_with_risk = df.assign(
-                risk=eval("lambda x: {}".format(final_str))
-            )
+            # A rule without conditions can't say when it applies (it used to crash this calculation).
+            if not rule.conditions:
+                continue
+            mask = rule_mask(df, rule.conditions)
 
             risks_for_current_pm = [
                 rule.probability_value if x else y
-                for x, y in zip(df_with_risk["risk"], risks_for_current_pm)
+                for x, y in zip(mask, risks_for_current_pm)
             ]
 
         df["{}".format(pm.name)] = risks_for_current_pm
@@ -230,7 +233,9 @@ def calculate_risk_index_forecast_wd(
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE",
                 },
             },

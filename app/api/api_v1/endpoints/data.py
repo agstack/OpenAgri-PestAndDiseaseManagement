@@ -1,8 +1,9 @@
+"""Weather data stored for the service's own parcels: list, upload and delete."""
+
 import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import crud
 from api import deps
@@ -15,10 +16,9 @@ router = APIRouter()
 
 @router.get("/", response_model=ListData, dependencies=[Depends(deps.get_jwt)])
 def get_all_data(
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> ListData:
-    """
-    This API returns all weather data present in the db.
+    """This API returns all weather data present in the db.
 
     WARNING: WILL BE SLOWER AS MORE DATA IS ACCRUED OVER TIME
     """
@@ -33,12 +33,11 @@ def get_data_for_parcel(
         parcel_id: int,
         start: datetime.date,
         end: datetime.date,
+        db: deps.DbSession,
         skip: int = 0,
-        limit: int = 500,
-        db: Session = Depends(deps.get_db)
+        limit: int = 500
 ) -> ListData:
-    """
-    This API returns weather data for a date interval, for some parcel.
+    """This API returns weather data for a date interval, for some parcel.
 
     Results are paginated (default page size 500, ordered by date/time) to
     avoid returning an unbounded number of rows in a single response.
@@ -56,10 +55,9 @@ def get_data_for_parcel(
 def upload_weather_data_for_parcel(
         parcel_id: int,
         data: List[CreateData],
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
-    """
-    Manually upload one or more weather data points.
+    """Manually upload one or more weather data points.
 
     Elements contain:
     [
@@ -85,7 +83,8 @@ def upload_weather_data_for_parcel(
             detail="Error, parcel with ID:{} does not exist".format(parcel_id)
         )
 
-    crud.data.batch_insert(db=db, list_of_data=data, parcel_id=parcel_id)
+    if crud.data.batch_insert(db=db, list_of_data=data, parcel_id=parcel_id) is None:
+        raise deps.database_error("save the weather data")
 
     response_object = Message(
         message="Successfully uploaded data."
@@ -97,7 +96,7 @@ def upload_weather_data_for_parcel(
 @router.delete("/{data_id}/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def remove_data_point(
         data_id: int,
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Message:
     """
     Remove a single weather datapoint
@@ -111,7 +110,8 @@ def remove_data_point(
             detail="Error, data point with ID:{} does not exist.".format(data_id)
         )
 
-    crud.data.remove(db=db, id=data_id)
+    if not crud.data.remove(db=db, id=data_id):
+        raise deps.database_error("delete the data point")
 
     response_object = Message(
         message="Successfully removed datapoint with ID:{}".format(data_id)

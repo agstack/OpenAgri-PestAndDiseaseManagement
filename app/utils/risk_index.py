@@ -1,3 +1,5 @@
+"""The rule-based risk index: which rules of each pest model the weather meets, hour by hour."""
+
 import datetime
 from typing import List, Optional
 
@@ -11,6 +13,7 @@ import uuid
 
 from models import PestModel, Parcel
 from .wdutils import openmeteo_friendly_variables
+from .rule_ops import NO_RULE_LEVEL, condition_true, rule_mask
 
 prob_values = {
     "low": 1,
@@ -21,6 +24,9 @@ prob_values = {
 def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: List[PestModel],
                                      from_date: datetime.date, to_date:datetime.date,
                                      parameter: Optional[str] = None):
+    """Risk per hour for each pest model from the weather stored for the parcel, as JSON-LD; with
+    `parameter`, only the hours at that risk level or higher.
+    """
     # SQL query for the data
     data_db = crud.data.get_data_query_by_parcel_id_and_date_interval(db=db, parcel_id=parcel.id,
                                                                       date_from=from_date, date_to=to_date)
@@ -40,19 +46,18 @@ def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: L
 
     # Calculate the risks associated with each pest_model
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * df.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * df.shape[0]
 
         for rule in pm.rules:
-            final_str = "(x['{}'] {} {})".format(rule.conditions[0].unit.name, rule.conditions[0].operator.symbol, float(rule.conditions[0].value))
-            for cond in rule.conditions[1:]:
-                final_str = final_str + " & " + "(x['{}'] {} {})".format(cond.unit.name, cond.operator.symbol, float(cond.value))
-
-            df_with_risk = df.assign(risk=eval("lambda x: {}".format(final_str)))
+            # A rule without conditions can't say when it applies (it used to crash this calculation).
+            if not rule.conditions:
+                continue
+            mask = rule_mask(df, rule.conditions)
 
             # With this, only one rule should only ever fire for one singular date/time weather data point.
             # If multiple rules turn up as valid (both are true), then the last one from the db is going to have its
             # prob. value written as a final response for this pest model
-            risks_for_current_pm = [rule.probability_value if x else y for x, y in zip(df_with_risk["risk"], risks_for_current_pm)]
+            risks_for_current_pm = [rule.probability_value if x else y for x, y in zip(mask, risks_for_current_pm)]
 
         df["{}".format(pm.name)] = risks_for_current_pm
 
@@ -89,7 +94,9 @@ def calculate_risk_index_probability(db: Session, parcel: Parcel, pest_models: L
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE"
                 }
             },
@@ -130,6 +137,9 @@ def calculate_risk_index_probability_wd(
         lon: float,
         parameter: Optional[str] = None
 ):
+    """Risk per hour for each pest model from the Weather service's hourly data, as JSON-LD; with
+    `parameter`, only the hours at that risk level or higher.
+    """
     graph = []
 
     for pm in pest_models:
@@ -137,20 +147,29 @@ def calculate_risk_index_probability_wd(
 
         for hour in weather_data["data"]:
 
-            current_rule_risk_index = "low"
+            current_rule_risk_index = NO_RULE_LEVEL
             for rule in pm.rules:
 
+                # A rule without conditions can't say when it applies (it used to fire every hour).
+                if not rule.conditions:
+                    continue
+
                 # Filter, if parameter set to "high", skip low and medium ones
-                if parameter and prob_values[rule.probability_value] < prob_values[parameter]:
+                if parameter and prob_values.get(rule.probability_value, 0) < prob_values.get(parameter, 0):
                     continue
 
                 # Skip these since their calculation wouldn't meaningfully add to the current model limits
-                if rule.probability_value and prob_values[rule.probability_value] <= prob_values[current_rule_risk_index]:
+                if (rule.probability_value
+                        and prob_values.get(rule.probability_value, 0) <= prob_values.get(current_rule_risk_index, 0)):
                     continue
 
                 current_rule_applies = True
                 for cond in rule.conditions:
-                    condition_applies = eval("{} {} {}".format(hour["values"][openmeteo_friendly_variables[cond.unit.name]], cond.operator.symbol, cond.value))
+                    condition_applies = condition_true(
+                        hour["values"][openmeteo_friendly_variables[cond.unit.name]],
+                        cond.operator.symbol,
+                        float(cond.value),
+                    )
                     if not condition_applies:
                         current_rule_applies = False
                         break
@@ -169,7 +188,7 @@ def calculate_risk_index_probability_wd(
                 )
                 continue
 
-            if parameter and prob_values[current_rule_risk_index] >= prob_values[parameter]:
+            if parameter and prob_values.get(current_rule_risk_index, 0) >= prob_values.get(parameter, 0):
                 calculated_risks.append(
                     {
                         "@id": "urn:openagri:pestInfectationRisk:obs2:{}".format(uuid.uuid4()),
@@ -192,7 +211,9 @@ def calculate_risk_index_probability_wd(
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE"
                 }
             },
@@ -226,33 +247,21 @@ def calculate_risk_index_probability_wd(
 def calculate_forecast_risk_index(
     parcel: Parcel, pest_models: list, weather_data: DataFrame
 ):
+    """Risk per hour for each pest model from Open-Meteo's forecast table, as JSON-LD."""
     reverse_dict = {v: k for k, v in openmeteo_friendly_variables.items()}
     weather_data.rename(columns=reverse_dict, inplace=True)
 
     for pm in pest_models:
-        risks_for_current_pm = ["Low"] * weather_data.shape[0]
+        risks_for_current_pm = [NO_RULE_LEVEL] * weather_data.shape[0]
 
         for rule in pm.rules:
             if len(rule.conditions) == 0:
                 continue
-            final_str = "(x['{}'] {} {})".format(
-                rule.conditions[0].unit.name,
-                rule.conditions[0].operator.symbol,
-                rule.conditions[0].value,
-            )
-            for cond in rule.conditions[1:]:
-                final_str = (final_str + " & " + "(x['{}'] {} {})".format(
-                        cond.unit.name, cond.operator.symbol, cond.value
-                    )
-                )
-
-            df_with_risk = weather_data.assign(
-                risk=eval("lambda x: {}".format(final_str))
-            )
+            mask = rule_mask(weather_data, rule.conditions)
 
             risks_for_current_pm = [
                 rule.probability_value if x else y
-                for x, y in zip(df_with_risk["risk"], risks_for_current_pm)
+                for x, y in zip(mask, risks_for_current_pm)
             ]
 
         weather_data["{}".format(pm.name)] = risks_for_current_pm
@@ -288,7 +297,9 @@ def calculate_forecast_risk_index(
                     "@id": "urn:openagri:pest:UNCINE",
                     "@type": "AgriPest",
                     "name": "UNCINE",
-                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew of grape. It is a common pathogen of Vitis species, including the wine grape, Vitis vinifera",
+                    "description": "Uncinula necator (syn. Erysiphe necator) is a fungus that causes powdery mildew "
+                                   "of grape. It is a common pathogen of Vitis species, including the wine grape, "
+                                   "Vitis vinifera",
                     "eppoConcept": "https://gd.eppo.int/taxon/UNCINE",
                 },
             },

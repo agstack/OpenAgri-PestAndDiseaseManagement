@@ -1,10 +1,11 @@
+"""Signing in and out: with the service's own accounts, or through GateKeeper when it is used."""
+
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
 
-from core.security import *
+from core.security import create_token
 from core.config import settings
 from api import deps
 from crud import user
@@ -19,7 +20,7 @@ router = APIRouter()
 @router.post("/access-token/", response_model=Token)
 def login_access_token(
         form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-        db: Session = Depends(deps.get_db)
+        db: deps.DbSession
 ) -> Token:
     """
     OAuth2 compatible token login, get an [access token, refresh token] pair for future requests
@@ -65,9 +66,11 @@ def login_access_token(
     return response_token
 
 
-@router.post("/logout/", response_model=Message, dependencies=[Depends(deps.is_using_gatekeeper), Depends(deps.get_jwt)])
+@router.post(
+    "/logout/", response_model=Message, dependencies=[Depends(deps.is_using_gatekeeper), Depends(deps.get_jwt)]
+)
 def logout(
-        refresh_token: str = Depends(deps.get_refresh_token)
+        refresh_token: Annotated[str, Depends(deps.get_refresh_token)]
 ) -> Message:
     """
     Logout

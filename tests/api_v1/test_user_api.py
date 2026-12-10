@@ -121,7 +121,8 @@ class TestRegister:
                 "username": "newuser@example.com",
                 "email": "newuser@example.com",
                 "password": "ValidPassword123"
-            }
+            },
+            timeout=30,
         )
 
     def test_register_fail_weak_password(
@@ -178,7 +179,7 @@ class TestRegister:
 
         response = client.post("/register/", json=valid_user_payload)
 
-        assert response.status_code == 400
+        assert response.status_code == 503
         assert "Error, can't connect to gatekeeper instance" in response.json()["detail"]
 
     def test_register_fail_gatekeeper_rejects_user(

@@ -1,7 +1,9 @@
+"""Risk index and growing degree days for the service's own parcels, from the weather stored for them."""
+
+from typing import Annotated
 import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 import utils
 from api import deps
@@ -12,17 +14,18 @@ import crud
 router = APIRouter()
 
 
-@router.get("/calculate-risk-index/weather/{parcel_id}/model/{model_ids}/verbose/{from_date}/from/{to_date}/to/", dependencies=[Depends(deps.get_jwt)])
+@router.get(
+    "/calculate-risk-index/weather/{parcel_id}/model/{model_ids}/verbose/{from_date}/from/{to_date}/to/",
+    dependencies=[Depends(deps.get_jwt)],
+)
 def calculate_risk_index_verbose(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
-    """
-    Calculates the risk index for some parcel x, a period of time (i.e. 2025-01-01 -> 2025-01-31) and a pest model.
-    """
+    """Calculates the risk index for parcel x, a period (e.g. 2025-01-01 -> 2025-01-31) and pest models."""
 
     if from_date > to_date:
         raise HTTPException(
@@ -57,16 +60,18 @@ def calculate_risk_index_verbose(
 
     return calculations
 
-@router.get("/calculate-risk-index/weather/{parcel_id}/model/{model_ids}/high/{from_date}/from/{to_date}/to/", dependencies=[Depends(deps.get_jwt)])
+@router.get(
+    "/calculate-risk-index/weather/{parcel_id}/model/{model_ids}/high/{from_date}/from/{to_date}/to/",
+    dependencies=[Depends(deps.get_jwt)],
+)
 def calculate_risk_index_high(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
-    """
-    Calculates the risk index for some parcel x, a period of time (i.e. 2025-01-01 -> 2025-01-31) and a pest model.
+    """Calculates the risk index for some parcel x, a period of time (i.e. 2025-01-01 -> 2025-01-31) and a pest model.
 
     This API only returns "High" risk datapoints
     """
@@ -105,13 +110,16 @@ def calculate_risk_index_high(
     return calculations
 
 
-@router.get("/calculate-gdd/parcel/{parcel_id}/model/{model_ids}/verbose/{from_date}/from/{to_date}/to/", dependencies=[Depends(deps.get_jwt)])
+@router.get(
+    "/calculate-gdd/parcel/{parcel_id}/model/{model_ids}/verbose/{from_date}/from/{to_date}/to/",
+    dependencies=[Depends(deps.get_jwt)],
+)
 def calculate_gdd(
     from_date: datetime.date,
     to_date: datetime.date,
     parcel_id: int,
-    model_ids: DatasetIds = Depends(list_path_param),
-    db: Session = Depends(deps.get_db)
+    model_ids: Annotated[DatasetIds, Depends(list_path_param)],
+    db: deps.DbSession
 ):
     """
     Calculates and returns GDD for pest in parcel and date interval
@@ -148,7 +156,8 @@ def calculate_gdd(
     if not response:
         raise HTTPException(
             status_code=400,
-            detail=f"Error, no existing data for provided date interval: from:{from_date.isoformat()} to:{to_date.isoformat()}"
+            detail=f"Error, no existing data for provided date interval: from:{from_date.isoformat()} "
+                   f"to:{to_date.isoformat()}"
         )
 
     return response

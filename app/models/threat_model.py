@@ -1,3 +1,6 @@
+"""Risk models (threat models) of the fuzzy risk engine."""
+
+from typing import TYPE_CHECKING
 import uuid
 
 from sqlalchemy import String, ForeignKey
@@ -6,8 +9,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.base_class import Base
 
+if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
+    from models.crop import Crop
+
 
 class ThreatModel(Base):
+    """A risk model of one pest on one crop; `definition` holds its biological parameters and fuzzy rules."""
     __tablename__ = "threat_model"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
