@@ -7,15 +7,15 @@ password-validator==1.0 # Enforceable rules for passwords
 pydantic-settings==2.2.1 # Pydantic settings options [donated to the python-org, not part of the main package anymore]
 passlib==1.7.4 # For password managment
 PyJWT==2.15.1 # Instead of jose (has a CVE)
-argon2_cffi==23.1.0 # Backend for Argon encryption
+argon2_cffi==25.1.0 # Backend for Argon encryption
 openpyxl==3.1.2 # For Excel support up to 2010
 python-multipart==0.0.34 # For uploading files (.csv, .xlss ...)
 SQLAlchemy==2.0.31
 pydantic==2.13.5
 starlette==1.10.0
 # Rule engine that can take arbitrary python objects with fields and apply filters or rules onto them
-rule-engine==4.5.0
-pandas==2.2.2
+rule-engine==5.2.2
+pandas==3.1.2
 uvicorn==0.32.1
 
 #
