@@ -1148,7 +1148,7 @@
       "pheno_fraction_ref_gdd5": 2200,
       "pheno_bbch_start": "BBCH 09 (Emergence)",
       "pheno_bbch_end": "BBCH 89 (Senescence / Harvest)",
-      "source": "Fry et al. (1983) Phytopathology 73:1109-1114; EPPO Datasheet PHYTIN"
+      "source": "Thresholds checked against Mizubuti & Fry (1998) Phytopathology 88:837-843 | doi:10.1094/PHYTO.1998.88.8.837; Maziero et al. (2009) Plant Dis. 93:459-466 | doi:10.1094/PDIS-93-5-0459; Cucak et al. (2019) Agronomy 9:515 | doi:10.3390/agronomy9090515"
     },
     "Leptinotarsa decemlineata": {
       "label": "Colorado potato beetle",
@@ -1168,7 +1168,7 @@
       "pheno_fraction_ref_gdd5": 2200,
       "pheno_bbch_start": "BBCH 09 (Emergence)",
       "pheno_bbch_end": "BBCH 85 (Ripening of fruit/seed)",
-      "source": "Logan et al. (1985) Environ. Entomol. 14:255-260; EPPO Datasheet LPTNDE"
+      "source": "Logan et al. (1985) Environ. Entomol. 14:275-283 | doi:10.1093/ee/14.3.275; EPPO Datasheet LPTNDE"
     }
   },
   "Sugar Beets": {
@@ -1191,7 +1191,7 @@
       "pheno_fraction_ref_gdd5": 2200,
       "pheno_bbch_start": "BBCH 31 (Crop cover 10%)",
       "pheno_bbch_end": "BBCH 49 (Harvestable beet stage)",
-      "source": "Shane & Teng (1984) Phytopathology 74:1150-1155; Windels et al. (1998) Plant Dis. 82:716-726"
+      "source": "Shane & Teng (1984) 1983 Sugarbeet Res. Ext. Rep. 14:174-179; Windels et al. (1998) Plant Dis. 82:716-726 | doi:10.1094/PDIS.1998.82.7.716"
     },
     "Erysiphe betae": {
       "label": "Sugar beet powdery mildew",
@@ -1211,7 +1211,7 @@
       "pheno_fraction_ref_gdd5": 2200,
       "pheno_bbch_start": "BBCH 35 (Crop cover 50%)",
       "pheno_bbch_end": "BBCH 49 (Harvestable beet stage)",
-      "source": "Asher & Williams (1991) Plant Pathology 40:408-416"
+      "source": "Asher & Williams (1991) Plant Pathology 40:100-107 | doi:10.1111/j.1365-3059.1991.tb02298.x"
     }
   }
 }

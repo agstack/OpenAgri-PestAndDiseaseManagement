@@ -67,7 +67,9 @@ review and at least one season of field checks.
   not field-validated. 53 of them were version 2.0 here before 14 December 2026 (as adapted by VLF in May 2026); 18
   are new in 3.0. Agrobit removed the brown marmorated stink bug of hazelnut in 3.0 (no reliable weather-only model).
 - **VLF** (4 models): potato and sugar beet, added by VLF on 28 September 2026 (commit 2ecb98c), calculated by the
-  service's own fuzzy engine. The sources of their values aren't recorded. Validation: `unknown`, not field-validated.
+  service's own fuzzy engine. VLF named sources for their values (`data/pest.json`, and the sheet "Scientific
+  References" of `data/db_crops_PDM.xlsx`); several were wrong and are corrected (see "The literature check" below).
+  Validation: late blight `literature`, the other three `unknown`; none is field-validated.
 
 A new version of Agrobit's package replaces the folder as a whole, the list of file checksums in
 `tests/test_iagro_pdm.py`, and the version in a new migration (as `d4e5f6a7b8c9` did for 3.0); the models keep their
@@ -140,10 +142,10 @@ A new version of Agrobit's package replaces the folder as a whole, the list of f
 | Pomegranate | *Coniella granati* | Crown and fruit rot | Agrobit srl | 3.0 | new in 3.0 | `efe0a504-aa39-5563-b668-b3eeac04f8d7` |
 | Pomegranate | *Cryptoblabes gnidiella* | Honeydew moth | Agrobit srl | 3.0 | new in 3.0 | `ffd8df68-88d3-5542-90a0-f199a7541ef1` |
 | Pomegranate | *Xanthomonas axonopodis pv. punicae* | Bacterial blight | Agrobit srl | 3.0 | new in 3.0 | `55f60fe0-6822-56ef-b248-ad9504be377e` |
-| Potato | *Leptinotarsa decemlineata* |  | VLF | – |  | `816a97af-1e82-5447-81a0-e85398606bd4` |
-| Potato | *Phytophthora infestans* |  | VLF | – |  | `2a17a1ef-f7c5-54f8-a385-866ae899fbaf` |
-| Sugar Beets | *Cercospora beticola* |  | VLF | – |  | `70d0ebd7-1cd8-5b8f-a437-ad0dece61ce7` |
-| Sugar Beets | *Erysiphe betae* |  | VLF | – |  | `fd5ed85a-0bc2-537b-91ea-3fe2b4e03b50` |
+| Potato | *Leptinotarsa decemlineata* |  | VLF | – | partly sourced | `816a97af-1e82-5447-81a0-e85398606bd4` |
+| Potato | *Phytophthora infestans* |  | VLF | – | sources agree | `2a17a1ef-f7c5-54f8-a385-866ae899fbaf` |
+| Sugar Beets | *Cercospora beticola* |  | VLF | – | disagrees with the literature | `70d0ebd7-1cd8-5b8f-a437-ad0dece61ce7` |
+| Sugar Beets | *Erysiphe betae* |  | VLF | – | no source found | `fd5ed85a-0bc2-537b-91ea-3fe2b4e03b50` |
 | Vineyard | *Botrytis cinerea* | Grey mold | Agrobit srl | 3.0 |  | `f6eb0204-5516-5f5a-aea2-6456a819f280` |
 | Vineyard | *Cryptoblabes gnidiella* | Honeydew moth | Agrobit srl | 3.0 | new in 3.0 | `0a7fc8dd-ca0c-556c-9b48-2d673a2eded5` |
 | Vineyard | *Guignardia bidwelli* | Black rot | Agrobit srl | 3.0 |  | `b528c774-476a-5d24-abc5-dd7f0b5d8c5a` |
@@ -153,7 +155,31 @@ A new version of Agrobit's package replaces the folder as a whole, the list of f
 
 ## Example degree-day pests (OpenAgri Installer examples)
 
-The OpenAgri Installer's example data (`python3 openagri.py examples`) adds five degree-day pests: olive fruit fly
-(DACUOL), European grapevine moth (POLYBO), tomato leaf miner (GNORAB), codling moth (CARPPO) and Colorado potato beetle
-(LPTNDE). Their degree-day stages are typical values from the literature, picked to show how the service works; only the
-tomato leaf miner's cite a paper (Barrientos et al. 1998). They are examples, not reviewed models: validation `unknown`.
+The OpenAgri Installer's example data (`python3 openagri.py examples`) adds five degree-day pests, made by "OpenAgri
+example data" with their stages from published sources (checked 14 December 2026; validation `literature`). They are
+examples for demonstration, not reviewed by an entomologist and not checked in the field. Each pest's citation names
+its sources and its validation note says what matches and what is rounded.
+
+| Pest | Base | Stages from | Source |
+|---|---|---|---|
+| Olive fruit fly (DACUOL) | 9 °C | first eggs in the summer fruit: about 380 degree-days per generation | Petacchi et al. 2015, doi:10.1111/jen.12189; base 8.99 °C in Caselli & Petacchi 2021, doi:10.3390/insects12090802 |
+| European grapevine moth (POLYBO) | 10 °C | 1 January: the Touzeau model's sums (125, 200, 370, 500, 565, 820, 950) | Balduque-Gil et al. 2023, doi:10.3390/plants12030633 (Table S3); Pavan et al. 2006, Bulletin of Insectology 59: 105-109 |
+| Tomato leaf miner (GNORAB) | 8 °C | egg 104, larva 239, pupa 117 degree-days per generation | Barrientos et al. 1998, doi:10.7764/rcia.v25i3.659 |
+| Codling moth (CARPPO) | 10 °C | 1 January: 110, 250, 650, 1200 | Juszczak et al. 2012, doi:10.1007/s00484-012-0531-0 (Table 1, after Brunner and Hoyt) |
+| Colorado potato beetle (LPTNDE) | 10 °C | 1 January: emergence 60-90, egg laying from about 150, summer adults from 420 | EFSA 2020, doi:10.2903/j.efsa.2020.6359; Walgenbach & Wyman 1984, doi:10.1093/aesa/77.5.604 |
+
+Before 14 December 2026 they had typical values; the grapevine moth's stages came two to four weeks late. Migration
+`f6a7b8c9d0e1` moves installations whose example pests are unchanged to these values.
+
+## The literature check (14 December 2026)
+
+Every reference was looked up in Crossref and its values read in the paper. VLF's four models:
+
+| Model | VLF cited | Found |
+|---|---|---|
+| Late blight | Fry et al. 1983, Phytopathology 73:1109-1114; EPPO datasheet PHYTIN | Those pages are another paper (Fry et al. 1983 is 73:1054, without thresholds); EPPO has no such datasheet. The values agree with Mizubuti & Fry 1998 (doi:10.1094/PHYTO.1998.88.8.837), Maziero et al. 2009 (doi:10.1094/PDIS-93-5-0459) and the Irish Rules (Cucak et al. 2019, doi:10.3390/agronomy9090515): `literature`. |
+| Colorado potato beetle | Logan et al. 1985, Environ. Entomol. 14:255-260; EPPO LPTNDE | Logan is 14:275-283 (doi:10.1093/ee/14.3.275). Base 10 °C and optimum 25-30 °C agree; no source for the 38 °C limit or the humidity bands: `unknown`. |
+| Cercospora leaf spot | Shane & Teng 1984, Phytopathology 74:1150-1155; Windels et al. 1998 | Shane & Teng 1984 is a report (1983 Sugarbeet Research and Extension Reports 14: 174-179); Windels et al. is right (doi:10.1094/PDIS.1998.82.7.716). Wolf & Verreet 2005 (doi:10.1094/PHYTO-95-0269) found the optimum at 20-25 °C and infection only above 95 % humidity or on wet leaves; the model has 25-30 °C and "High" at 50-90 %: `unknown`, needs an expert's review. |
+| Powdery mildew | Asher & Williams 1991, Plant Pathology 40:408-416 | It is 40:100-107 (doi:10.1111/j.1365-3059.1991.tb02298.x) and forecasts the national incidence from February and March frosts; no source for 20-26 °C: `unknown`. |
+
+The model rules are unchanged; their citations and notes in the database are corrected by migration `f6a7b8c9d0e1`.

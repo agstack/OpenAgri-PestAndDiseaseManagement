@@ -217,9 +217,9 @@ class TestResultsNameTheirModel:
         assert node["@id"] == f"urn:openagri:pdm:model:{uid}" and node["version"] == "2.0"
 
 
-def _migration():
-    path = next((ROOT / "alembic" / "versions").glob("*_add_model_provenance.py"))
-    spec = importlib.util.spec_from_file_location("provenance_migration", path)
+def _migration(name="add_model_provenance"):
+    path = next((ROOT / "alembic" / "versions").glob(f"*_{name}.py"))
+    spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -241,6 +241,49 @@ class TestTheMigration:
         listed = {(c, s) for table in (migration._AGROBIT_V2, migration._VLF) for c, ss in table.items() for s in ss}
         assert listed == shipped and len(listed) == 58
         assert set(migration._VLF) == {"Potato", "Sugar Beets"}
+
+
+class TestTheLiteratureCheck:
+    """Migration f6a7b8c9d0e1: VLF's models and the example pests after the literature check of 14 December 2026."""
+
+    @pytest.fixture
+    def check(self):
+        return _migration("correct_sources_after_literature_check")
+
+    def test_it_changes_vlfs_models_as_the_provenance_migration_left_them(self, check):
+        before = _migration()
+        assert set(check._VLF_AFTER) == {(c, s) for c, ss in before._VLF.items() for s in ss}
+        assert check._VLF_AUTHOR == before._VLF_SOURCE["author"]
+        assert check._VLF_BEFORE == {k: before._VLF_SOURCE[k] for k in ("citation", "validation_status",
+                                                                         "validation_note")}
+        assert check._NAMESPACE == MODEL_NAMESPACE
+        assert check._stable_uuid("threat_model", "Potato", "Phytophthora infestans") == uuid.UUID(
+            "2a17a1ef-f7c5-54f8-a385-866ae899fbaf")  # as listed in MODELS.md
+
+    def test_only_late_blight_agrees_with_the_literature(self, check):
+        statuses = {name: fields["validation_status"] for (_, name), fields in check._VLF_AFTER.items()}
+        assert statuses == {"Phytophthora infestans": "literature", "Leptinotarsa decemlineata": "unknown",
+                            "Cercospora beticola": "unknown", "Erysiphe betae": "unknown"}
+
+    def test_every_text_fits_its_column_and_every_status_is_allowed(self, check):
+        rows = [*check._VLF_AFTER.values(), *check._EXAMPLES_BEFORE.values(), *check._EXAMPLES_AFTER.values()]
+        for fields in rows:
+            assert 0 < len(fields["citation"]) <= 500 and 0 < len(fields["validation_note"]) <= 500
+            assert fields["validation_status"] in ("unknown", "literature")
+        assert len(check._SET_BY) <= 150
+
+    def test_the_example_pests_stages_follow_on_from_zero(self, check):
+        assert check._EXAMPLES_BEFORE.keys() == check._EXAMPLES_AFTER.keys() and len(check._EXAMPLES_AFTER) == 5
+        for pests, status in ((check._EXAMPLES_BEFORE, "unknown"), (check._EXAMPLES_AFTER, "literature")):
+            for fields in pests.values():
+                assert fields["validation_status"] == status
+                ends = [0] + [end for _, end, _ in fields["stages"]]
+                assert [start for start, _, _ in fields["stages"]] == ends[:-1]
+                assert all(start < end and text.strip() for start, end, text in fields["stages"])
+
+    def test_the_grapevine_moths_stages_are_the_touzeau_models(self, check):
+        stages = check._EXAMPLES_AFTER[("POLYBO", "European grapevine moth")]["stages"]
+        assert [end for _, end, _ in stages][:7] == [125, 200, 370, 500, 565, 820, 950]
 
 
 class TestWhoMaySetTheValidation:
