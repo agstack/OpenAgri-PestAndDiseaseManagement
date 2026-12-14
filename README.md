@@ -53,6 +53,7 @@ The application will be served on http://127.0.0.1:{SERVICE_PORT}, where SERVICE
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | required | Database connection. With Docker Compose they also set up the `db` container, whose hostname is `POSTGRES_HOST` |
+| `SQLALCHEMY_DATABASE_URI` | built from the five above | The whole database address in one setting, e.g. `postgresql+psycopg2://user:password@db:5432/pdm`; the service then uses it in their place. `entrypoint.sh` still needs the five: it checks them and writes them into `alembic.ini` for the migrations |
 | `JWT_KEY`, `JWT_ALGORITHM` | required | Key and algorithm (e.g. `HS256`) for the service's own tokens |
 | `ACCESS_TOKEN_EXPIRATION_TIME`, `REFRESH_TOKEN_EXPIRATION_TIME` | `240`, `43200` | Token lifetimes in minutes (4 hours, 30 days) |
 | `SERVICE_PORT` | `8003` | Port the service listens on |

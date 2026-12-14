@@ -13,8 +13,6 @@ python-multipart==0.0.34 # For uploading files (.csv, .xlss ...)
 SQLAlchemy==2.1.10
 pydantic==2.14.4
 starlette==1.10.0
-# Rule engine that can take arbitrary python objects with fields and apply filters or rules onto them
-rule-engine==4.5.0
 pandas==2.2.2
 uvicorn==0.56.0
 
