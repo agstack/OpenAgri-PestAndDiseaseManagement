@@ -22,6 +22,7 @@ import crud
 from api import deps
 from models.crop import Crop
 from models.threat_model import ThreatModel
+from utils import iagro_pdm
 from schemas.threat_model import (
     ThreatModelCreate, ThreatModelUpdate, ThreatModelDB, ThreatModelDefinition,
     BioParams, FuzzyRule, RiskLevel,
@@ -201,6 +202,15 @@ def update_threat_model(
     obj = crud.threat_model.get(db=db, id=tm_id)
     if not obj:
         raise HTTPException(status_code=404, detail="ThreatModel not found")
+    packaged = iagro_pdm.engine_of(obj.definition)
+    locked = {"scientific_name", "crop_id", "definition"} & tm_in.model_fields_set
+    if packaged and locked:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This risk model is Agrobit srl's iAgro PDM {packaged.get('version', '')}: its rules, names and "
+                   f"crop come from their package and change only with a new version of it. Its source, validation, "
+                   f"common name, label and note can be changed here (not: {', '.join(sorted(locked))}).",
+        )
     if tm_in.crop_id is not None and tm_in.crop_id != obj.crop_id and not crud.crop.get(db=db, id=tm_in.crop_id):
         raise HTTPException(status_code=404, detail="Crop not found")
     try:
@@ -523,9 +533,10 @@ def import_from_json(
         label = params.get("label", "")
 
         # Match by label or scientific_name
+        # Models of Agrobit's iAgro PDM package take their parameters from the package, not from such a file.
         match = next(
             (tm for tm in all_tms
-             if tm.label == pest_key or tm.scientific_name == pest_key),
+             if (tm.label == pest_key or tm.scientific_name == pest_key) and not iagro_pdm.engine_of(tm.definition)),
             None,
         )
         if not match:

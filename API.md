@@ -98,6 +98,8 @@ You can learn more about the WKT format standard [here](https://en.wikipedia.org
 Create a representation of a crop disease within the system.
 ```
 
+The risk models of Agrobit's iAgro PDM package (their definition has an `engine`) are calculated by that package: their risk rows also carry `persistent_alert`, `optimal_conditions` and `meteo_imputed` (null for the other models), and their rules, scientific name and crop can't be changed through the API (409); their common name, label, note and source can. See [MODELS.md](MODELS.md).
+
 `author` and `citation` are required for every new model (fuzzy risk models too); `version`, `license`,
 `validation_status` (`unknown`, `literature`, `expert_reviewed` or `field_validated`), `validation_note` and
 `model_uuid` are optional. See [MODELS.md](MODELS.md).

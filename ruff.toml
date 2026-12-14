@@ -1,7 +1,8 @@
 # Code checks for the Pest and Disease Management service, run on every push by .github/workflows/tests.yml.
 # Check locally with: ruff check .
 target-version = "py311"
-extend-exclude = ["alembic/versions"]
+# app/iagro_pdm is Agrobit's iAgro PDM package, kept exactly as published (see MODELS.md).
+extend-exclude = ["alembic/versions", "app/iagro_pdm"]
 
 [lint]
 # Ruff's default rule set (syntax errors, undefined or unused names and similar mistakes), plus: whitespace, lines

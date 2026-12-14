@@ -39,6 +39,7 @@ from utils.fuzzy_config import (
 )
 from utils.data import fetch_archive_hourly_for_range, fetch_forecast_hourly_for_range, open_meteo_client
 from core.config import settings
+from utils import iagro_pdm
 
 logger = logging.getLogger(__name__)
 
@@ -437,8 +438,20 @@ def calculate_fuzzy_risk(
 
     Returns DataFrame with columns:
       date, scientific_name, common_name, risk_score, risk_class, detail,
-      and model_uuid, model_version (the model that gave the risk; None for models without them)
+      and model_uuid, model_version (the model that gave the risk; None for models without them).
+    Models whose definition names Agrobit's iAgro PDM engine are calculated by that package (utils.iagro_pdm); their
+    rows also have persistent_alert, optimal_conditions and meteo_imputed (None for the other models' rows).
     """
+    packaged = [tm for tm in threat_models if iagro_pdm.engine_of(getattr(tm, "definition", None))]
+    own = [tm for tm in threat_models if not iagro_pdm.engine_of(getattr(tm, "definition", None))]
+    if packaged:
+        theirs = iagro_pdm.calculate_iagro_risk(weather_df, packaged, score_from=score_from)
+        ours = calculate_fuzzy_risk(weather_df, own, score_from=score_from) if own else pd.DataFrame()
+        combined = pd.concat([ours, theirs], ignore_index=True) if not ours.empty else theirs
+        for column in iagro_pdm.EXTRA_COLUMNS:
+            combined[column] = combined[column].astype(object).where(combined[column].notna(), None)
+        return combined
+
     extra_t_bases = {
         float(v if (v := (tm.definition.get("bio_params") or {}).get("t_base")) is not None else 5.0)
         for tm in threat_models

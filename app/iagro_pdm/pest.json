@@ -1,0 +1,1563 @@
+{
+  "Almond": {
+    "Myzus persicae": {
+      "label": "Green peach aphid",
+      "t_base": 5.0,
+      "t_lethal_min": -2.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 26.0,
+      "t_lethal_max": 30.0,
+      "phenology_window_gdd": [
+        50,
+        1400
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        55,
+        1425
+      ]
+    },
+    "Taphrina deformans": {
+      "label": "Peach leaf curl",
+      "t_base": 5.0,
+      "t_optimal_min": 7.0,
+      "t_optimal_max": 16.0,
+      "t_lethal_max": 30.0,
+      "min_wetness_hours_critical": 15.0,
+      "phenology_window_gdd": [
+        50,
+        500
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": false,
+      "source": "Rossi, Bolognesi, Languasco & Giosue (2006) Phytopathology 96:155-163 doi:10.1094/PHYTO-96-0155",
+      "note": "Corrected 2026-12: source added. Minimum rainfall 3 mm with a wet period of at least 12.5 h; infection only with T < 16 C during wetness and < 19 C during incubation; dew or fog alone are too short. ignore_rain_rule changed from true to false: the 3 mm thresholds written in the rules were disabled by the flag, against the source. The two Low rules no longer carry '<3 mm' (it was read as a minimum rainfall). Requires the engine fix C3 (rainfall membership saturating). Corrected 2026-12 (High band checked against literature): High band 3-15 -> 3-16 C, Moderate 16-19 C (was 15-20), Low above 19 C; t_optimal_max 20 -> 16. Basis: infection only with air temperature below 16 C during the wet period and below 19 C during incubation; rain of at least 3 mm and 12.5 h of wetness (Rossi et al. 2006, Phytopathology 96:155-163, abstract). The lower limit of 3 C has no source. Study on peach: extended to almond by analogy. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: pheno_fuzzy_margin = 0.2.",
+      "phenology_window_gdd_sine": [
+        55,
+        520
+      ]
+    },
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 4.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 23.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        60,
+        1600
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        70,
+        1625
+      ]
+    },
+    "Capnodis tenebrionis": {
+      "label": "Flat-headed rootborer",
+      "t_base": 15.0,
+      "t_lethal_min": 0.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 35.0,
+      "t_lethal_max": 42.0,
+      "phenology_window_gdd": [
+        400,
+        1900
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        420,
+        1925
+      ]
+    },
+    "Monosteira unicostata": {
+      "label": "Almond false tiger",
+      "t_base": 10.0,
+      "t_lethal_min": 5.0,
+      "t_optimal_min": 28.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 42.0,
+      "phenology_window_gdd": [
+        600,
+        2650
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        615,
+        2675
+      ]
+    }
+  },
+  "Apple": {
+    "Cydia pomonella": {
+      "label": "Codling moth",
+      "t_base": 10.0,
+      "t_lethal_min": -10.0,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 38.0,
+      "phenology_window_gdd": [
+        600,
+        2800
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          10.0,
+          31.1
+        ],
+        "first_flight": {
+          "centre": 203,
+          "spread": 34
+        },
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 355,
+            "spread": 65
+          },
+          {
+            "generation": 2,
+            "centre": 1083,
+            "spread": 125
+          },
+          {
+            "generation": 3,
+            "centre": 1740,
+            "spread": 125,
+            "extrapolated": true
+          }
+        ],
+        "note": "Added 2026-12 (generation model): alert on the larval emergence of each generation (High 5-25%, Moderate 25-95%; bands in config.py), degree-days with single sine from 1 January. Curves calibrated on the weekly outputs of the regional MRV models (Regione Emilia-Romagna, Servizio Fitosanitario, bulletins 'Modelli previsionali insetti' 2021-2026, 10 sites of the Bologna plain): model outputs, not field surveys; not verified in other areas; two generations calibrated and a third one extrapolated; then end of season (codling moth) or weather rules (the others). Thresholds from UC IPM Phenology Model Database. Full text checked on 11/12/2026: thresholds 10.0/31.1 C with horizontal cut-off and generation time (588 DD for the first generation, 657 DD for the second and third, mean 619 DD; California) are in Pitcairn, Zalom & Rice (1992); the third generation is placed 657 DD after the second. In Washington the first moths were caught at a mean of 96 DD from 1 January (SD 14.4, range 68-122; Jones, Doerr & Brunner 2008): the value used here is the centre of the first-flight curve fitted on the regional model outputs, not the first catch. Diapause is induced by short days (Ashby & Singh 1990, New Zealand strain, laboratory): this supports an end of the season, not the day-degree value at which it is placed. Garcia-Salazar, Podoler & Whalon (1988) read in full on 11/12/2026: day length for 50% diapause of 15, 14.4, 13.8 and 13.4 h at 17, 22, 27 and 30 C.",
+        "season_end": true
+      },
+      "phenology_window_gdd_sine": [
+        615,
+        2830
+      ],
+      "note": "Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_flight = 250, gdd_peak_first_gen = 468, gdd_second_flight = 900, t_upper_threshold = 31.0."
+    },
+    "Venturia inaequalis": {
+      "label": "Apple scab",
+      "t_base": 5.0,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 24.0,
+      "t_lethal_max": 33.0,
+      "min_wetness_hours_critical": 6,
+      "min_wetness_hours_high": 9,
+      "phenology_window_gdd": [
+        80,
+        1000
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "phenology_window_gdd_sine": [
+        90,
+        1025
+      ]
+    }
+  },
+  "Apricot": {
+    "Anarsia lineatella": {
+      "label": "Peach twig borer",
+      "t_base": 10.0,
+      "t_lethal_min": -5.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 38.0,
+      "phenology_window_gdd": [
+        400,
+        2400
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          10.0,
+          31.1
+        ],
+        "first_flight": {
+          "centre": 289,
+          "spread": 31
+        },
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 483,
+            "spread": 57
+          },
+          {
+            "generation": 2,
+            "centre": 1097,
+            "spread": 96
+          },
+          {
+            "generation": 3,
+            "centre": 1698,
+            "spread": 96,
+            "extrapolated": true
+          }
+        ],
+        "note": "Added 2026-12 (generation model): alert on the larval emergence of each generation (High 5-25%, Moderate 25-95%; bands in config.py), degree-days with single sine from 1 January. Curves calibrated on the weekly outputs of the regional MRV models (Regione Emilia-Romagna, Servizio Fitosanitario, bulletins 'Modelli previsionali insetti' 2021-2026, 10 sites of the Bologna plain): model outputs, not field surveys; not verified in other areas; two generations calibrated and a third one extrapolated; then end of season (codling moth) or weather rules (the others). Thresholds from UC IPM Phenology Model Database. Full text checked on 11/12/2026: thresholds 10 and 31.1 C are in Brunner & Rice (1984), with a generation time of 514-612 DD; Zalom, Barnett, Rice & Weakley (1992) confirm about 600 DD per generation in California (means 592-610 DD between successive flights), the value used to place the third generation.",
+        "season_end": false
+      },
+      "phenology_window_gdd_sine": [
+        420,
+        2430
+      ]
+    },
+    "Drosophila suzukii": {
+      "label": "Spotted wing drosophila",
+      "t_base": 7.2,
+      "t_lethal_min": 2.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 32.0,
+      "phenology_window_gdd": [
+        280,
+        2000
+      ],
+      "pheno_t_base": 5.0,
+      "note": "Corrected 2026-12 (High band checked against literature): t_optimal 20-28 -> 20-25 C (parameter not read by the engine); the High band 15-25 C is confirmed. Basis: reproductive output is highest at 22.9 C while development is fastest at 28.2 C, no adult emergence above 30.9 C (Ryan et al. 2016, J. Econ. Entomol., abstract); highest net reproductive rate at 22 C on cherry (Tochen et al. 2014, Environ. Entomol. 43(2):501-510); egg laying highest at fruit temperatures of 19.7-24.8 C and falling above 28 C and below 15 C (Zerulla et al. 2017, PLoS ONE 12(11):e0187682). The old value was the optimum for development, not for egg laying. Tochen et al. (2014) checked on the full text on 11/12/2026: threshold 7.2 C, development optimum 28.1 C, maximum 42.1 C, highest net reproductive rate at 22 C on cherry: confirmed.",
+      "phenology_window_gdd_sine": [
+        300,
+        2025
+      ]
+    },
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        80,
+        1600
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        90,
+        1625
+      ]
+    }
+  },
+  "Avocado": {
+    "Colletotrichum gloeosporioides": {
+      "label": "Avocado anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true
+    },
+    "Oligonychus perseae": {
+      "label": "Persea mite",
+      "t_base": 10.0,
+      "t_optimal_min": 28.0,
+      "t_optimal_max": 35.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0
+    },
+    "Pseudacysta perseae": {
+      "label": "Avocado lace bug",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 32.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "note": "Corrected 2026-12 (High band checked against literature): High band widened from 25-30 to 25-32 C, Moderate 32-35 C; t_optimal 25-35 -> 25-32. Basis: optimum for development 31.0-31.6 C, upper limit 34-39 C, 476 degree-days, fluctuating regimes with daily means of 15-35 C (Dadlani, Milosavljevic & Hoddle 2025, Ann. Entomol. Soc. Am. 118(2):160-172, doi:10.1093/aesa/saaf008, abstract); in Florida numbers rise in the dry season, November-February (Pena et al. 1998, Proc. Fla. State Hort. Soc. 111:330-334, abstract)."
+    }
+  },
+  "Banana": {
+    "Pseudocercospora fijiensis": {
+      "label": "Black Sigatoka",
+      "t_base": 13.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 13.0,
+      "humidity_window_days": 7,
+      "ignore_rain_rule": true,
+      "note": "Sources added on 11/12/2026 (abstracts): germination at 20-35 C with optimum at 26.5 C; conidia germinate at RH 92-100%, ascospores at 98-100%, best in free water (Jacome, Schuh & Stevenson 1991, Phytopathology 81:1480-1485); a water film is required for ascospore infection (Jacome & Schuh 1992, Phytopathology 82:515-520). t_base 13 C is a value of version 2.0 without a source among those read."
+    }
+  },
+  "Cherry": {
+    "Drosophila suzukii": {
+      "label": "Spotted wing drosophila",
+      "t_base": 7.2,
+      "t_lethal_min": 2.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 32.0,
+      "phenology_window_gdd": [
+        280,
+        1400
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        300,
+        1425
+      ]
+    },
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        80,
+        1050
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        90,
+        1075
+      ]
+    },
+    "Rhagoletis cerasi": {
+      "label": "Cherry fruit fly",
+      "t_base": 5.0,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        580,
+        1430
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        600,
+        1450
+      ],
+      "note": "Sources added on 11/12/2026: the model of Boller places the first flies at 430 DD above 5 C in the soil (as reported by Kovanci & Kovanci 2006, J. Insect Sci. 6(34), doi:10.1673/031.006.3401, full text); in Bosnia the first adults were caught at 435 DD and the first 5% at 605 DD, air temperature (Njezic, Pecanin & Duric 2017, abstract). Kovanci & Kovanci note that 5 C is considered too low as a base and that emergence differs between populations. Changed on 11/12/2026 by decision of Agrobit: window [600, 1450] GDD base 5 from 1 January (single sine; [580, 1430] with the daily-mean method), in place of [350, 950], which at the reference site ran from mid-March to 20 May: it opened six weeks before the first adults and closed when catches began. The new limits are the literature values converted at the reference site of the model: 435 DD from 1 March (first adults) corresponds there to 690-707 DD from 1 January, and the end is placed about 50 days later (1450 DD, around 20-25 June). The counting method of the engine is unchanged. The start is set at 600 DD, 100 DD before the converted value of 700 (9 to 15 days earlier at the reference site and at Silvi, Abruzzo, 2026), as a safety margin for sites with a colder winter: an early alert is preferred to a late one. ASSUMED: the end of the window, and the conversion itself, which holds for the reference site: where January and February are colder the window opens later than the converted date (about one day for every 11-12 DD of difference in the January-February sum, which is about 260 DD at the reference site); the margin of 100 DD covers a difference of about 100 DD in that sum. monitoring_required = true: emergence differs between populations and sites, so the alert must be confirmed with yellow sticky traps. The weather rules are values of version 2.0. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_emergence_threshold = 430, gdd_peak_emergence = 550, gdd_oviposition_end = 700.",
+      "monitoring_required": true
+    }
+  },
+  "Citrus": {
+    "Aphis spiraecola": {
+      "label": "Green citrus aphid",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 32.0,
+      "phenology_window_gdd": [
+        40,
+        750
+      ],
+      "pheno_t_base": 10.0,
+      "phenology_window_gdd_sine": [
+        95,
+        825
+      ]
+    },
+    "Ceratitis capitata": {
+      "label": "Mediterranean fruit fly",
+      "t_base": 10.0,
+      "t_lethal_min": 5.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        150,
+        1800
+      ],
+      "pheno_t_base": 10.0,
+      "note": "Corrected 2026-12: t_lethal_max changed from 32 to 35 C. Immature stages develop at 30 C and not at 35 C (Ricalde et al. 2012, J. Insect Sci. 12:33 doi:10.1673/031.012.3301); the previous value contradicted the Moderate rule 30-35 C of the same entry. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_generation = 250.",
+      "phenology_window_gdd_sine": [
+        220,
+        1880
+      ]
+    },
+    "Eutetranychus orientalis": {
+      "label": "Oriental mite",
+      "t_base": 10.0,
+      "t_optimal_min": 28.0,
+      "t_optimal_max": 35.0,
+      "phenology_window_gdd": [
+        150,
+        1600
+      ],
+      "pheno_t_base": 10.0,
+      "phenology_window_gdd_sine": [
+        220,
+        1685
+      ]
+    },
+    "Panonychus citri": {
+      "label": "Citrus red mite",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        80,
+        1600
+      ],
+      "pheno_t_base": 10.0,
+      "note": "Corrected 2026-12 (long-lasting alerts, open literature): t_optimal changed from 27-35 to 25-30 C (parameter not read by the engine; the High band 20-30 C is unchanged). Basis: intrinsic rate of increase 0.160 at 25 C, 0.148 at 30 C, 0.111 at 20 C, 0.042 at 15 C; development threshold 9.2-9.8 C (Kasap 2009, Turk. J. Agric. For. 33:593-600, doi:10.3906/tar-0902-41, abstract). Monitoring notice added on 10/12/2026 (Agrobit decision): several overlapping generations, no start of season computable from weather alone; the alert can stay High for weeks and only says that the weather is favourable. Field monitoring (traps or scouting) is required before any decision; the app should show this notice (monitoring_required = true). Kasap (2009) checked on the full text on 11/12/2026: intrinsic rate of increase highest at 25 C (0.160) and not significantly lower at 30 C (0.148); at 35 C most females die and lay no eggs.",
+      "monitoring_required": true,
+      "phenology_window_gdd_sine": [
+        145,
+        1685
+      ]
+    }
+  },
+  "Cocoa": {
+    "Moniliophthora roreri": {
+      "label": "Frosty pod rot",
+      "t_base": 15.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 15.0,
+      "humidity_window_days": 7
+    },
+    "Phytophthora palmivora and P. megakarya": {
+      "label": "Black pod disease",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 15.0,
+      "humidity_window_days": 7,
+      "note": "Corrected 2026-12 (certain defects): the Low rule no longer carries '< 20 mm' (it was read as a MINIMUM rainfall of 20 mm): Low applies with RH < 80% whatever the rainfall."
+    }
+  },
+  "Coffee": {
+    "Hemileia vastatrix": {
+      "label": "Coffee leaf rust",
+      "t_base": 10.0,
+      "t_optimal_min": 21.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_min": 13.0,
+      "t_lethal_max": 31.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "humidity_window_days": 7,
+      "ignore_rain_rule": true,
+      "note": "Sources added on 11/12/2026 (abstracts): urediospores germinate between 13 and about 30 C, quickest at 22-28 C (De Jong, Eskes, Hoogstraten & Zadoks 1987, Neth. J. Plant Pathol. 93:61-71, doi:10.1007/BF01998091); only in liquid water, optimum 22 C, limits 15.5 and 28.5 C on agar (Nutman, Roberts & Clarke 1963, Trans. Br. Mycol. Soc. 46(1):27-48, full text). These values support the High band 20-28 C; RH > 80% stands for liquid water (derived). Cardinal temperatures for germination 12.9, 21.4 and 30.9 C (Bebber, Castillo & Gurr 2016, from the data of De Jong et al.). Changed on 11/12/2026 by decision of Agrobit: the key min_free_water_hours = 24 of version 2.0, which the engine did not read, is replaced by min_wetness_hours_critical = 12 (in Nutman et al. lesions follow a few hours of wetness and increase up to at least 12 h). High now needs 12 h of estimated wetness. Not tested on the weather of a coffee area.",
+      "min_wetness_hours_critical": 12
+    },
+    "Colletotrichum kahawae": {
+      "label": "Coffee berry disease",
+      "t_base": 10.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "humidity_window_days": 7
+    }
+  },
+  "Guava": {
+    "Colletotrichum gloeosporioides": {
+      "label": "Guava anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true
+    },
+    "Bactrocera dorsalis and B. zonata": {
+      "label": "Guava fruit fly",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        150,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "source": "Dongmo et al. (2021) J. Therm. Biol. 97:102877 doi:10.1016/j.jtherbio.2021.102877; Qureshi, Hussain, Carey & Dowell (1993) Pan-Pac. Entomol. 69(1):71-76; USDA-CAPS datasheet Bactrocera zonata",
+      "note": "Corrected 2026-12: rules rewritten. B. dorsalis completes development between 15 and 33 C, 20-30 C favourable, best fecundity at 20-25 C, life-table parameters highest at 25-31 C; B. zonata: no larval development at 15 or 35 C, larval optimum 25-27 C and fastest development at 30 C. The previous rules gave High only at 30-35 C with RH < 70%. t_optimal changed from 24-32 to 25-30 C. Dongmo et al. (2021) checked on the full text on 11/12/2026: values confirmed (constant temperatures 10-35 C: no larvae at 10 C, no pupae at 35 C).",
+      "phenology_window_gdd_sine": [
+        220,
+        9999
+      ]
+    }
+  },
+  "Hazelnut": {
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        80,
+        1400
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        90,
+        1425
+      ]
+    }
+  },
+  "Kiwi": {
+    "Pseudomonas syringae pv. actinidiae": {
+      "label": "Bacterial canker of kiwifruit (PSA)",
+      "t_base": 5.0,
+      "t_optimal_min": 12.0,
+      "t_optimal_max": 18.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 5.0,
+      "pheno_bbch_start": "none (whole year)",
+      "pheno_bbch_end": "none (whole year)",
+      "model_reference": "Psa risk model, New Zealand (Beresford et al. 2017): risk only on days with rain > 1 mm, graded by temperature and wetness of the previous 3 days; RH > 81% used instead of wetness in the forecast version",
+      "source": "Serizawa & Ichikawa (1993) Jpn. J. Phytopathol. 59(4):460-468; Donati et al. (2020) Microb. Ecol. doi:10.1007/s00248-019-01459-8; Beresford, Tyson & Henshall (2017) Phytopathology 107:184-191; EPPO datasheet PSDMAK (2021); Scortichini et al. (2012) Mol. Plant Pathol. 13(7):631-640 doi:10.1111/j.1364-3703.2012.00788.x; Ferrante & Scortichini (2014) Frost promotes the pathogenicity of Pseudomonas syringae pv. actinidiae in Actinidia chinensis and A. deliciosa plants, Plant Pathology 63(1):12-19 doi:10.1111/ppa.12070",
+      "note": "Revised 2026-12 (logic review): window changed from [250, 3900] GDD5 (bud break to leaf fall) to the whole year. The bacterium colonises the host throughout the year (Scortichini et al. 2012); autumn and winter frosts promote its multiplication in the twigs (Ferrante & Scortichini 2014); leaf scars in autumn and pruning cuts are entry points (Donati et al. 2020); the second phase of the disease falls in late winter and early spring (Serizawa et al. 1989, cited in PeerJ 11:e15031). With the previous window the days from leaf fall to bud break were out of season. Summer latency is produced by the temperature rules (no symptoms above 25 C, Serizawa & Ichikawa 1993), not by the window. High band 12-20 C: disease development fastest at 15 +/- 3 C (10-day mean, Japan); symptoms at 18.4 +/- 3.7 C and stopping above ~22.3 C (Emilia-Romagna, Donati et al. 2020); infection unlikely above 20 C in the NZ model. Rain: '3 mm' on the 3-day sum stands for the NZ criterion 'rain > 1 mm on the day' (derived); the '15 mm' twin rule keeps the High rule active under heavy rain, because the engine lowers the rainfall membership above 3x the threshold. RH > 80% from the NZ wetness proxy (RH > 81%). t_base 5 C is the PDM default for bacteria (no published GDD base). No t_lethal_max: the bacterium survives summer in latent form. With the engine's soft margin (12% of the window width) this wide window never closes: it only weights the score (about 0.4 on 1 January, 1 from bud break). Window estimated: calendar dates of 'Hayward' stages (Iliescu & Stanica 2020: bud swelling early March, flowering from ~20 May, fruit development from early June, maturity early November, leaf fall from end of November) converted to GDD5 with the PDM reference weather series. The upper bound is set so that, with the engine's soft margin (12% of the width), the window closes about one month after harvest.  Full text checked on 11/12/2026: the growth rate of the bacterium in the plant is highest at 21 C; the disease becomes latent when the daily mean temperature exceeds 22 C and leaf wetness stays below 4 h a day for more than 3 days (Donati et al. 2020). Scortichini et al. (2012) and Beresford, Tyson & Henshall (2017) checked on the full text on 11/12/2026: colonisation all year, multiplication favoured at 12-18 C, infection strongly reduced above 25 C; NZ model with rain > 1 mm on the day and RH > 81% in place of wetness; optimum for leaf infection 15 C (21 C in vitro).",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required"
+    },
+    "Botrytis cinerea": {
+      "label": "Grey mold / stem-end rot",
+      "t_base": 0.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 35.0,
+      "min_wetness_hours_critical": 12,
+      "phenology_window_gdd": [
+        900,
+        3600
+      ],
+      "pheno_t_base": 5.0,
+      "pheno_bbch_start": "BBCH 60 (first flowers open)",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "ignore_rain_rule": true,
+      "source": "Riquelme-Toledo, Valdés-Gómez, Fermaud & Zoffoli (2020) Plant Disease 104(3):823-832 doi:10.1094/PDIS-06-19-1315-RE (stem-end rot vs. preharvest colonisation of floral parts, Chile); UC IPM Kiwifruit - Botrytis fruit rot; Ciliberti et al. (2015) Phytopathology 105:325-333 and Ciliberti, Fermaud, Roudet & Rossi (2015) Phytopathology 105:1090-1096 doi:10.1094/PHYTO-10-14-0264-R (mature grape berries): infection favoured at 15-25 C with 12-24 h wetness, none at 5 C",
+      "note": "Temperature bands, RH > 70% and the wetness gate are reused from the PDM Vineyard entry; kiwifruit-specific T/wetness thresholds were not found. Infection takes place in the orchard (flowering, preharvest and at picking); rot develops in cold storage. Window estimated: calendar dates of 'Hayward' stages (Iliescu & Stanica 2020: bud swelling early March, flowering from ~20 May, fruit development from early June, maturity early November, leaf fall from end of November) converted to GDD5 with the PDM reference weather series. The upper bound is set so that, with the engine's soft margin (12% of the width), the window closes about one month after harvest. Ciliberti, Fermaud, Roudet & Rossi (2015) checked on the full text on 11/12/2026: infection favoured at 15-25 C with 12-24 h of wetness, none at 5 C, no disease at 65% RH; Magarey et al. (2005) list a minimum wetness of 4 h for grape berries: hence the gate of 12 h adopted on the same date. Changed on 11/12/2026 by decision of Agrobit: wetness needed for High lowered from 15 to 12 h. Basis: infection of mature grape berries favoured at 15-25 C with 12-24 h of wetness, none at 5 C, no disease at 65% RH (Ciliberti, Fermaud, Roudet & Rossi 2015, Phytopathology 105:1090-1096, full text); the 15 h of version 2.0 had no confirmed source. On the example weather series (two seasons) the High days go from 60 to 117. Broome et al. (1995) read on 11/12/2026 (scan): berries infected after 4 h of wetness at 12-30 C (about 9% at 12 C, 37% at 20 C); after 24 h from 54% at 30 C to over 90% at 12-20 C. Riquelme-Toledo et al. (2020) read in full on 11/12/2026: colonisation of floral parts and latent infection confirmed; long wetness from repeated rain with 14-25 C before harvest explained the high colonisation.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        920,
+        3625
+      ]
+    },
+    "Sclerotinia sclerotiorum": {
+      "label": "Sclerotinia rot (blossom blight, fruit scarring, field rot)",
+      "t_base": 5.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 27.0,
+      "t_lethal_max": 34.0,
+      "min_wetness_hours_high": 9,
+      "rain_window_days": 1,
+      "phenology_window_gdd": [
+        900,
+        2200
+      ],
+      "pheno_t_base": 5.0,
+      "pheno_bbch_start": "BBCH 60 (first flowers open)",
+      "pheno_bbch_end": "7-8 weeks after anthesis (adhering floral tissues)",
+      "model_reference": "Sclerotinia model for New Zealand kiwifruit (Hoyte, Long & Beresford 2003, Acta Hortic. 610:415-424): thresholds 15 C mean daily temperature and 10 mm/day rainfall",
+      "source": "Hoyte S. (2001) Epidemiology and management of Sclerotinia sclerotiorum (Lib.) de Bary in kiwifruit. PhD thesis, Massey University (https://mro.massey.ac.nz/handle/10179/3768); Hoyte (2000) N. Z. Plant Prot. 53 doi:10.30843/nzpp.2000.53.3666; Hoyte, Long & Beresford (2003) Modelling of sclerotinia disease in New Zealand kiwifruit (Actinidia deliciosa). Acta Hortic. 610:415-424",
+      "note": "Cardinal temperatures 5 / 23 / 34 C (growth, ascospore germination, petal colonisation at 100% RH); symptoms reproduced in the field only with free moisture for at least 9 h (wetness gate). Rainfall 10 mm on the day (rain_window_days = 1) from the NZ model. Data from New Zealand only. Requires 'Sclerotinia' in _PATHOGEN_KEYWORDS (risk_model.py of this update). Window estimated: calendar dates of 'Hayward' stages (Iliescu & Stanica 2020: bud swelling early March, flowering from ~20 May, fruit development from early June, maturity early November, leaf fall from end of November) converted to GDD5 with the PDM reference weather series. The upper bound is set so that, with the engine's soft margin (12% of the width), the window closes about one month after harvest. Hoyte, Long & Beresford (2003, Acta Hortic. 610) checked on the full text on 11/12/2026: the New Zealand model uses rain thresholds of 10 mm per day and one temperature threshold (mean daily temperature 15 C); days with a mean between 15 and 27 C during flowering count as favourable. The cardinal temperatures and the 9 h of free moisture are confirmed in the abstract of the thesis (Hoyte 2001), which also reports the highest petal colonisation at 18-27 C and 90-100% RH; the thesis was not read in full. Changed on 11/12/2026 by decision of Agrobit, after the full-text check: High band widened from 15-25 to 15-27 C (Moderate 27-30 C); t_optimal_max 25 -> 27.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        920,
+        2225
+      ]
+    },
+    "Pseudaulacaspis pentagona": {
+      "label": "White peach scale",
+      "t_base": 10.75,
+      "phenology_window_gdd": [
+        120,
+        1600
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "first-generation crawlers",
+      "pheno_bbch_end": "third-generation crawlers",
+      "source": "Zhuang, Hou & Hill (2016) Predicting white peach scale phenology on kiwifruit in Sichuan. N. Z. J. Crop Hortic. Sci. 44(3):218-226 doi:10.1080/01140671.2016.1184692; New Jersey Dept. of Agriculture, Horticultural Pests of Regulatory Concern, vol. III, scale-insect GDD table (crawlers at 250 / 1000 / 2400 DD base 50 F)",
+      "note": "Developmental threshold 10.75 C (kiwifruit, Sichuan). Window on GDD base 10 C from the crawler emergence of generations I-III (250 / 1000 / 2400 DD base 50 F = 139 / 556 / 1333 DD base 10 C, New Jersey, other hosts). Only the lower threshold is sourced: the High band 20-30 C and the upper limit are derived by the PDM convention for insects without optimum data. Fruit losses of 10-20% reported in Latina (Italy). New Jersey table read on 11/12/2026 (Horticultural Pests of Regulatory Concern, vol. III, scale insect pests): 250 / 1000 / 2400 DD base 50 F for generations I-III confirmed (calendar estimates for New Jersey: mid-May, July, late August); the sheet does not state the calculation method or the start date of the accumulation. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_generation = 139, gdd_second_generation = 556, gdd_third_generation = 1333.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "generation_model": {
+        "thresholds": [
+          10.0,
+          99.0
+        ],
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 287,
+            "spread": 90,
+            "extrapolated": true
+          },
+          {
+            "generation": 2,
+            "centre": 704,
+            "spread": 90,
+            "extrapolated": true
+          },
+          {
+            "generation": 3,
+            "centre": 1481,
+            "spread": 90,
+            "extrapolated": true
+          }
+        ],
+        "season_end": true,
+        "note": "Added 2026-12 (generation model from literature, NOT calibrated): crawler emergence of generations I-III from 139 / 556 / 1333 DD base 10 C (250 / 1000 / 2400 DD base 50 F, New Jersey, other hosts; source in the entry). ASSUMED: accumulation from 1 January and spread of each emergence curve = 90 DD. Not verified on kiwifruit nor in Italy. Full text of Zhuang, Hou & Hill (2016) checked on 11/12/2026: on kiwifruit in Sichuan the hatching of the first generation was predicted within 2 days in 5 years out of 6 by a model that accumulates day-degrees from 1 January above 10.5 C; the egg threshold measured there is 10.75 C; day-degrees are computed with the daily mean. The accumulation from 1 January is therefore supported for the first generation; the degree-day values of this model remain those of the New Jersey table, whose calculation method was not verified."
+      },
+      "phenology_window_gdd_sine": [
+        185,
+        1685
+      ]
+    },
+    "Epiphyas postvittana": {
+      "label": "Light brown apple moth (leafroller complex)",
+      "t_base": 7.5,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 26.0,
+      "phenology_window_gdd": [
+        1150,
+        3600
+      ],
+      "pheno_t_base": 5.0,
+      "pheno_bbch_start": "BBCH 71 (fruit set)",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "source": "Danthanarayana (1975) Aust. J. Zool. 23:419-437; Danthanarayana, Gu & Ashley (1995) Aust. J. Zool. 43:381-394 doi:10.1071/ZO9950381; Steven D. (1992) Pest Lepidoptera of kiwifruit in New Zealand. Acta Hortic. 297:531-536",
+      "note": "Lower threshold 7.5 C for all stages, no egg hatch above 31.3 C, 620.5 DD for the shortest generation (Danthanarayana 1975); highest population growth at 19.9-25.2 C depending on diet, zero growth at 7.1 and 30.7 C (Danthanarayana et al. 1995). Used as the representative of the New Zealand leafroller complex (Ctenopseustis, Cnephasia, Planotortrix), for which no thermal data were retrieved; in California the main species is Platynota stultana. Regional relevance: New Zealand, Australia, California. Window estimated: calendar dates of 'Hayward' stages (Iliescu & Stanica 2020: bud swelling early March, flowering from ~20 May, fruit development from early June, maturity early November, leaf fall from end of November) converted to GDD5 with the PDM reference weather series. The upper bound is set so that, with the engine's soft margin (12% of the width), the window closes about one month after harvest.  Monitoring notice added on 10/12/2026 (Agrobit decision): several overlapping generations, no start of season computable from weather alone; the alert can stay High for weeks and only says that the weather is favourable. Field monitoring (traps or scouting) is required before any decision; the app should show this notice (monitoring_required = true). Full text checked on 11/12/2026: the values of Danthanarayana (1975) and Danthanarayana, Gu & Ashley (1995) are confirmed. Steven (1992) reports that leafroller damage on kiwifruit peaks soon after flowering and that in New Zealand E. postvittana has become less important while Cnephasia jactatana has increased. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: t_upper_threshold = 31.0.",
+      "evidence_level": "B",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "monitoring_required": true,
+      "phenology_window_gdd_sine": [
+        1175,
+        3625
+      ]
+    }
+  },
+  "Mango": {
+    "Colletotrichum gloeosporioides": {
+      "label": "Mango anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true
+    },
+    "Bactrocera dorsalis and B. zonata": {
+      "label": "Mango fruit fly",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 40.0,
+      "phenology_window_gdd": [
+        200,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "source": "Dongmo et al. (2021) J. Therm. Biol. 97:102877 doi:10.1016/j.jtherbio.2021.102877; Qureshi, Hussain, Carey & Dowell (1993) Pan-Pac. Entomol. 69(1):71-76; USDA-CAPS datasheet Bactrocera zonata",
+      "note": "Corrected 2026-12: rules rewritten. B. dorsalis completes development between 15 and 33 C, 20-30 C favourable, best fecundity at 20-25 C, life-table parameters highest at 25-31 C; B. zonata: no larval development at 15 or 35 C, larval optimum 25-27 C and fastest development at 30 C. The previous rules gave High only at 30-35 C with RH < 70%. t_optimal changed from 24-32 to 25-30 C. Dongmo et al. (2021) checked on the full text on 11/12/2026: values confirmed (constant temperatures 10-35 C: no larvae at 10 C, no pupae at 35 C).",
+      "phenology_window_gdd_sine": [
+        275,
+        9999
+      ]
+    },
+    "Oidium mangiferae": {
+      "label": "Mango powdery mildew",
+      "t_base": 10.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        100,
+        700
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true,
+      "phenology_window_gdd_sine": [
+        165,
+        775
+      ],
+      "note": "Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: wetness_effect = \"Moderate — some wetness needed for spore germination, unlike Erysiphe necator\"."
+    }
+  },
+  "Olive": {
+    "Bactrocera oleae": {
+      "label": "Olive fly",
+      "t_base": 10.0,
+      "t_lethal_min": 5.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 27.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        1400,
+        8000
+      ],
+      "pheno_t_base": 5.0,
+      "pheno_margin_gdd": 250,
+      "source": "Regione Toscana, Servizio Fitosanitario Regionale, Agroambiente.info: surveys 'Infestazione mosca' 2020-2025 and Nota tecnica difesa mosca delle olive (2020); Wang, Johnson, Daane & Nadel (2009) Environ. Entomol. 38(5):1496-1504 doi:10.1603/022.038.0518; Johnson et al. (2011) California Agriculture 65(1):29-33 doi:10.3733/ca.v065n01p29",
+      "note": "Corrected 2026-12 (field surveys): phenology_window_gdd changed from [800, 2950] to [1400, 8000] (base 5) with pheno_margin_gdd = 250. Basis: 21,751 surveys of active infestation in Tuscany, 2020-2025 (Regione Toscana, Agroambiente.info). Monitoring runs from late June to late October; active infestation is found in 53% of the surveys in July and in 77% in October; the share of points at or above 10% is highest in October (14%). The earliest onset (25% of the points of a province with active infestation) falls at 1551 GDD5 of the matched weather site and the last surveys at 2821-3658 GDD5: the previous window opened in May and closed between mid September and mid October in 6 sites out of 8. The window now stays open until the end of the year: the end of the season is left to the temperature rules. GDD converted on 8 grid-cell sites: to be re-derived on the monitoring points. Corrected 2026-12 (logic review): upper limit of the High band lowered from 30 to 26 C, Moderate 26-29 C, Low above 29 C and below 15 C at any humidity (before: Low only with RH < 60%). Basis: (1) Wang et al. 2009: with a diurnal regime of 18.3-35.0 C (arithmetic mean 26.7 C) egg maturation is delayed and egg production reduced; Johnson et al. 2011: trap counts fall in mid and late summer and rise again from September to November; (2) Tuscan surveys 2020-2025: points with active infestation >= 5% are 2% when the mean temperature of the previous 4 weeks is above 27 C and 27-31% below 26 C. Measured effect on 8 sites against the surveys: calm weeks with 4 or more High days from 57% to 38%, attacks with 4 or more High days in the 2 previous weeks from 84% to 81%, weekly rank correlation from 0.27 to 0.36. Calibrated on Tuscan data only; the optimum of immature development is 27 C at constant temperature (Genc & Nation 2008): the limit refers to the daily mean used by the model, not to a constant temperature. Changed on 10/12/2026 by decision of Agrobit: upper limit of the High band widened from 26 to 30 C (Moderate 30-33 C, Low above 33 C). Measured cost on the Tuscan surveys 2020-2025 with the weather of each point's grid cell (21,056 surveys): attacks preceded by at least 4 High days in 14 days 73% -> 77%; surveys without infestation preceded by the same 54% -> 74%; rank correlation 0.20 -> 0.10. With a limit of 28 C: 77%, 68% and 0.14. Full text checked on 11/12/2026: above 84 F (28.9 C) adults become agitated and egg laying stops, above 95 F (35 C) they are motionless (Johnson et al. 2011); these are air temperatures, not daily means. Changed on 11/12/2026 by decision of Agrobit, after the full-text check: upper limit of the High band set to 28 C (Moderate 28-31 C, Low above 31 C). On the Tuscan surveys this limit gave: attacks preceded by at least 4 High days 77%, surveys without infestation preceded by the same 68%, rank correlation 0.14. Wang et al. (2009) checked on the full text on 11/12/2026: with a daily regime of 18.3-35.0 C egg maturation is delayed and fewer mature eggs are produced, about half of the eggs die and the hatched larvae die as first instars; no egg hatch at 18.3-37.8 C. Humidity, source added on 11/12/2026 (full text): at 25 C ovarian maturation was much reduced at 12 and 33% RH and normal at 55, 75 and 94% RH (Broufas, Pappas & Koveos 2009, Ann. Entomol. Soc. Am. 102(1):70-75, doi:10.1603/008.102.0107); the threshold RH > 60% of the High rule is a value of the model. Genç & Nation (2008) checked on the full text on the same date: no pupation at 35 C, best survival (74%) at 27 C.",
+      "phenology_window_gdd_sine": [
+        1445,
+        8000
+      ],
+      "pheno_margin_gdd_sine": 260
+    },
+    "Prays oleae": {
+      "label": "Olive moth",
+      "t_base": 9.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        300,
+        2650
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          10.85,
+          30.0
+        ],
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 499,
+            "spread": 53,
+            "extrapolated": true
+          },
+          {
+            "generation": 2,
+            "centre": 673,
+            "spread": 53,
+            "extrapolated": true
+          }
+        ],
+        "season_end": true,
+        "note": "Added 2026-12 (generation model from literature, NOT calibrated): thresholds 10.85 / 30 C from 1 January; first eggs on flower buds at 412 DD (anthophagous generation) and on fruits at 586 DD (carpophagous generation); 10 olive plots at 253-1017 m, province of Jaen, Spain, 2013-2015 (Civantos-Ruiz et al. 2022, Rev. Bras. Frutic. 44(5):e-804; lower threshold from Kumral et al. 2005, cited there). ASSUMED: egg laying of each generation spread over 174 DD (the degree-days of the anthophagous generation in the same source), i.e. spread 53 DD; the leaf generation (autumn-winter) is not modelled and the alert is Low after the fruit generation. The source computes degree-days from 6 readings a day with a vertically shifted sine; here the engine's single sine on daily maximum and minimum is used. Above 700 m the source reports fewer degree-days for the fruit generation. Not verified in Italy: on the 8 Tuscan test sites the two thresholds fall around 6 and 22 June."
+      },
+      "phenology_window_gdd_sine": [
+        320,
+        2675
+      ]
+    },
+    "Venturia oleaginea": {
+      "label": "Olive leaf spot (Spilocaea oleagina)",
+      "t_base": 5.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 20.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "min_wetness_hours_critical": 12.0,
+      "source": "Obanor F.O. (2006) Olive leaf spot: epidemiology and control, PhD thesis (AGRIS record 676599596784547a43e3674d); Viruega et al. (2011) Plant Disease 95(9):1139; Olive leaf spot caused by Venturia oleaginea: an updated review (2023) Front. Plant Sci. 13:1061136 doi:10.3389/fpls.2022.1061136",
+      "note": "Corrected 2026-12 (certain defects): rules rewritten and min_wetness_hours_critical = 12 added. Infection occurs from 5 to 25 C; minimum wetness 12 h at 10-20 C, 18 h at 5 C, 24 h at 25 C (Obanor 2006); optimum 15.5 C with 11.9 h (Viruega et al. 2011). Before: High with RH > 70% at 10-25 C and no wetness requirement, Moderate up to 30 C. Wetness is the engine's estimate from daily RH and rain, not a measurement."
+    },
+    "Colletotrichum gloeosporioides": {
+      "label": "Olive anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        2500,
+        4200
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        2530,
+        4235
+      ]
+    },
+    "Pseudomonas savastanoi": {
+      "label": "Olive knot",
+      "t_base": 5.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 22.0,
+      "phenology_window_gdd": [
+        60,
+        700
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": false,
+      "note": "Corrected 2026-12 (certain defects): ignore_rain_rule changed from true to false, so that the 5 mm of the High rule applies: the bacterium is spread by rain and enters through leaf scars and wounds (UC IPM Pest Notes 74156). OPEN: High is never reached at the reference site (High band 20-25 C inside a window that ends in spring; t_optimal 15-22 C); infections are reported in autumn, winter and spring: band and window need a source. Corrected 2026-12 (entries that never reach High): High band changed from 20-25 C to 5-25 C (still with at least 5 mm of rain in 3 days); Moderate 5-25 C without the rain condition. Before, High was never reached: 20-25 C occurs about 1 day a year inside a window that is open from January to May. Basis: the bacterium is spread by winter and spring rain and enters through leaf scars, pruning wounds, frost cracks and hail wounds; leaf scars stay susceptible for about a week (UC IPM Pest Notes 74156 and Olive Pest Management Guidelines); disease is related to spring rain, March-June, not to winter rain (UC Davis, olive knot summary). No temperature band was found in the literature: 5-25 C only spans the rainy season (ASSUMED). The window is unchanged. On the 8 Tuscan test sites High is now about 48 days a year, January-May: it marks rain able to spread the bacterium, and matters only after leaf fall, frost, hail or pruning, which the model does not see.",
+      "phenology_window_gdd_sine": [
+        70,
+        725
+      ]
+    },
+    "Pseudocercospora cladosporioides": {
+      "label": "Cercospora leaf spot",
+      "t_base": 5.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "min_wetness_hours_critical": 12.0,
+      "note": "Corrected 2026-12 (long-lasting alerts, open literature): temperature bands changed (High 15-25 C, was 10-20; Moderate 10-15 and 25-30 C, was 5-10 and 20-25), t_optimal_max 22 -> 25 and min_wetness_hours_critical = 12 added. Basis: optimum for mycelial growth and conidial germination 15-25 C (Avila et al. 2020, Eur. J. Plant Pathol., doi:10.1007/s10658-019-01861-5; full text checked on 11/12/2026: in the inoculation trial symptoms appeared at all temperatures, 5-25 C, and all wetness periods, 6-96 h, with low incidence, so no wetness threshold can be derived from it); spore production favoured by 20-25 C and RH 80-95%, lowest in winter below 10 C (Lombardo et al. 2025, Int. J. Pest Manag. 71(1), doi:10.1080/09670874.2024.2388173); decision rule tested in 16 orchards: rain forecast with mean temperature 15-25 C (Romero et al. 2020, as reported in the review of Al-Nazer et al. 2026, Not. Bot. Horti Agrobo.). ASSUMED: 12 h of wetness, by analogy with olive leaf spot on the same host: the minimum wetness duration has NOT been determined for this pathogen (same review). Incubation lasts months: the alert marks infection, not symptoms. Lombardo et al. (2025) checked on the full text on 11/12/2026 (Uruguay, cv. Arbequina, two years): the conditions for spore production are confirmed; leaf infections occurred all year, fewer in early spring, and showed no significant correlation with temperature, humidity or rain. The article gives no wetness requirement."
+    }
+  },
+  "Papaya": {
+    "Colletotrichum gloeosporioides": {
+      "label": "Papaya anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 12.0,
+      "ignore_rain_rule": true
+    }
+  },
+  "Peach": {
+    "Taphrina deformans": {
+      "label": "Peach leaf curl",
+      "t_base": 5.0,
+      "t_optimal_min": 10.0,
+      "t_optimal_max": 16.0,
+      "t_lethal_max": 30.0,
+      "min_wetness_hours_critical": 12.5,
+      "phenology_window_gdd": [
+        20,
+        450
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": false,
+      "source": "Rossi, Bolognesi, Languasco & Giosue (2006) Phytopathology 96:155-163 doi:10.1094/PHYTO-96-0155",
+      "note": "Corrected 2026-12: source added. Minimum rainfall 3 mm with a wet period of at least 12.5 h; infection only with T < 16 C during wetness and < 19 C during incubation; dew or fog alone are too short. ignore_rain_rule changed from true to false: the 3 mm thresholds written in the rules were disabled by the flag, against the source. The two Low rules no longer carry '<3 mm' (it was read as a minimum rainfall). Requires the engine fix C3 (rainfall membership saturating). Corrected 2026-12 (High band checked against literature): High band 3-15 -> 3-16 C, Moderate 16-19 C (was 15-20), Low above 19 C; t_optimal_max 20 -> 16. Basis: infection only with air temperature below 16 C during the wet period and below 19 C during incubation; rain of at least 3 mm and 12.5 h of wetness (Rossi et al. 2006, Phytopathology 96:155-163, abstract). The lower limit of 3 C has no source. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: pheno_fuzzy_margin = 0.2.",
+      "phenology_window_gdd_sine": [
+        25,
+        475
+      ]
+    },
+    "Myzus persicae": {
+      "label": "Green peach aphid",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 30.0,
+      "phenology_window_gdd": [
+        60,
+        1400
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        70,
+        1425
+      ]
+    },
+    "Ceratitis capitata": {
+      "label": "Mediterranean fruit fly",
+      "t_base": 10.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        600,
+        2900
+      ],
+      "pheno_t_base": 5.0,
+      "note": "Corrected 2026-12: t_lethal_max changed from 32 to 35 C. Immature stages develop at 30 C and not at 35 C (Ricalde et al. 2012, J. Insect Sci. 12:33 doi:10.1673/031.012.3301); the previous value contradicted the Moderate rule 30-35 C of the same entry.",
+      "phenology_window_gdd_sine": [
+        615,
+        2925
+      ]
+    },
+    "Drosophila suzukii": {
+      "label": "Spotted wing drosophila",
+      "t_base": 7.2,
+      "t_lethal_min": 2.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 28.0,
+      "t_lethal_max": 32.0,
+      "phenology_window_gdd": [
+        280,
+        2000
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        300,
+        2025
+      ]
+    },
+    "Taphrina deformans (fruits)": {
+      "label": "Peach leaf curl fruit",
+      "t_base": 5.0,
+      "t_optimal_min": 5.0,
+      "t_optimal_max": 14.0,
+      "t_lethal_max": 17.0,
+      "min_wetness_hours_critical": 20.0,
+      "rain_window_days": 1,
+      "phenology_window_gdd": [
+        150,
+        900
+      ],
+      "pheno_t_base": 5.0,
+      "source": "Rossi, Bolognesi & Giosue (2007) Phytopathology 97:1625-1633 doi:10.1094/PHYTO-97-12-1625",
+      "note": "Corrected 2026-12: (1) key renamed from 'Taphrina deformans fruits' so that it matches the xlsx rule name '... (fruits)': before, these rules ran with the leaf-curl parameters; (2) High band limited to 16 C and the Moderate band 20-25 C removed: no fruit infection at T >= 17 C during the wet period or > 19 C during incubation; minimum rainfall 12 mm with at least 24 h of wetness; (3) the Low rules no longer carry '<5 mm', which the parser read as a MINIMUM rainfall; (4) a twin High rule at 40 mm keeps the risk High under heavy rain (the engine lowers the rainfall membership above 3x the threshold). Corrected 2026-12 (entries that never reach High): (1) min_wetness_hours_critical 24 -> 20: the source asks for 24 h of wetness (Rossi et al. 2007), but the engine estimates wetness on one day and reaches 24 h only with RH >= 92% plus rain; 20 h is the estimate of a fully wet day (daily RH >= 92%). (2) High band 10-16 -> 5-16 C: the source gives only the upper limit (no infection at 17 C or more); the lower limit of 10 C had no source and was in conflict with t_optimal 5-14 C. The 12 mm of rain are unchanged. On the 8 Tuscan test sites High goes from 0.7 to about 5 days a year, February-May. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: pheno_fuzzy_margin = 0.18.",
+      "phenology_window_gdd_sine": [
+        165,
+        920
+      ]
+    },
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        80,
+        1600
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        90,
+        1625
+      ]
+    }
+  },
+  "Pear": {
+    "Cydia pomonella": {
+      "label": "Codling moth",
+      "t_base": 10.0,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        600,
+        2800
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          10.0,
+          31.1
+        ],
+        "first_flight": {
+          "centre": 203,
+          "spread": 34
+        },
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 355,
+            "spread": 65
+          },
+          {
+            "generation": 2,
+            "centre": 1083,
+            "spread": 125
+          },
+          {
+            "generation": 3,
+            "centre": 1740,
+            "spread": 125,
+            "extrapolated": true
+          }
+        ],
+        "note": "Added 2026-12 (generation model): alert on the larval emergence of each generation (High 5-25%, Moderate 25-95%; bands in config.py), degree-days with single sine from 1 January. Curves calibrated on the weekly outputs of the regional MRV models (Regione Emilia-Romagna, Servizio Fitosanitario, bulletins 'Modelli previsionali insetti' 2021-2026, 10 sites of the Bologna plain): model outputs, not field surveys; not verified in other areas; two generations calibrated and a third one extrapolated; then end of season (codling moth) or weather rules (the others). Thresholds from UC IPM Phenology Model Database. Full text checked on 11/12/2026: thresholds 10.0/31.1 C with horizontal cut-off and generation time (588 DD for the first generation, 657 DD for the second and third, mean 619 DD; California) are in Pitcairn, Zalom & Rice (1992); the third generation is placed 657 DD after the second. In Washington the first moths were caught at a mean of 96 DD from 1 January (SD 14.4, range 68-122; Jones, Doerr & Brunner 2008): the value used here is the centre of the first-flight curve fitted on the regional model outputs, not the first catch. Diapause is induced by short days (Ashby & Singh 1990, New Zealand strain, laboratory): this supports an end of the season, not the day-degree value at which it is placed. Garcia-Salazar, Podoler & Whalon (1988) read in full on 11/12/2026: day length for 50% diapause of 15, 14.4, 13.8 and 13.4 h at 17, 22, 27 and 30 C.",
+        "season_end": true
+      },
+      "phenology_window_gdd_sine": [
+        615,
+        2830
+      ],
+      "note": "Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_flight = 250, t_upper_threshold = 31.0."
+    },
+    "Erwinia amylovora": {
+      "label": "Fire blight",
+      "t_base": 18.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 29.0,
+      "t_lethal_max": 37.0,
+      "model_reference": "Maryblyt (Cougarblight): threshold 18C minimum + wet period",
+      "phenology_window_gdd": [
+        150,
+        1600
+      ],
+      "pheno_t_base": 5.0,
+      "phenology_window_gdd_sine": [
+        165,
+        1625
+      ],
+      "note": "Sources added on 11/12/2026: in the Maryblyt model blossom infection needs open flowers, degree-hours accumulated above 18.3 C, a daily mean of at least 15.6 C and a wetting event (dew, 0.25 mm of rain on the day or 2.5 mm on the day before) (Steiner 1990, Acta Hortic. 273:139-148, as reported by UC IPM; Turechek & Biggs 2015, Plant Health Progress 16(1), doi:10.1094/PHP-RS-14-0046). These values support High from 18 C, Moderate at 15-18 C and the rain condition (3 mm on the 3-day sum, derived). Lightner & Steiner (1992) and Shwartz et al. (2003) read in full on 11/12/2026: thresholds of the model confirmed; the bacterium multiplies at 5-37 C with an optimum at 28 C, and 80-99% of pear blossoms were diseased at a daily range of 20-30 C, which supports the upper limit of 30 C; t_optimal changed on 11/12/2026 from 21-27 to 24-29 C (optimum of multiplication 28 C): it feeds the output column optimal_conditions and does not change the score. The model does not check flowering: outside bloom the alert refers to shoot infection only in general terms."
+    }
+  },
+  "Pistachio": {
+    "Alternaria alternata": {
+      "label": "Alternaria late blight",
+      "t_base": 10.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        400,
+        2200
+      ],
+      "pheno_t_base": 8.0,
+      "ignore_rain_rule": true,
+      "phenology_window_gdd_sine": [
+        455,
+        2265
+      ]
+    },
+    "Agonoscena pistaciae": {
+      "label": "Pistachio psylla",
+      "t_base": 10.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        250,
+        2200
+      ],
+      "pheno_t_base": 8.0,
+      "note": "Corrected 2026-12 (High band checked against literature): High band widened from 25-30 to 20-30 C, Moderate 15-20 and 30-35 C; t_optimal 22-30 -> 20-30. Basis: both seasonal forms reproduce over a wide range of 20-30 C (Mehrnejad & Copland 2005, J. Appl. Entomol. 129(6):342-346, abstract); lower development threshold egg to adult 9.97 C, constant temperatures 15-35 C tested (Hassani et al. 2011, Eur. J. Entomol., abstract).",
+      "phenology_window_gdd_sine": [
+        300,
+        2265
+      ]
+    }
+  },
+  "Plum": {
+    "Monilia spp": {
+      "label": "Brown rot",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        80,
+        1600
+      ],
+      "pheno_t_base": 5.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells of the rules set to 'whatever'. ignore_rain_rule = true already disabled them (no change in the results): infection by Monilinia depends on temperature and wetness duration (Tamm et al. 1995 Phytopathology 85:401-408; Luo et al. 2001 Phytopathology 91:759), not on a rainfall amount. OPEN: the entry has no wetness requirement and uses RH > 60%. Corrected 2026-12 (long-lasting alerts): min_wetness_hours_critical = 10 added, so that High needs about 10 hours of estimated wetness (daily RH >= 75%, or RH >= 65% with at least 5 mm of rain). Before, High needed only RH > 60% at 15-25 C and lasted for weeks. Basis: hours of wetness for a severe infection risk 12 h at 15 C, 9 h at 20 C, 7.2 h at 25 C (Monilinia brown rot infection risk model, Oregon IPM Center / USPest.org, after Tate et al. 1995 and Villalta et al. 2015); blossom blight grows with wetness duration, optimum 23.1 C, no infection at 5 and 35 C (Luo, Morgan & Michailides 2001, Phytopathology 91:759-768); M. laxa needs about 30% more time than M. fructicola (Casals et al. 2010, in the same model document). Wetness is the engine's estimate from daily RH and rain, not a measurement; the phenological window is unchanged.",
+      "min_wetness_hours_critical": 10.0,
+      "phenology_window_gdd_sine": [
+        90,
+        1625
+      ]
+    },
+    "Grapholita molesta": {
+      "label": "Oriental fruit moth",
+      "t_base": 10.0,
+      "t_optimal_min": 18.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 37.0,
+      "phenology_window_gdd": [
+        500,
+        2650
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          7.2,
+          32.2
+        ],
+        "first_flight": {
+          "centre": 200,
+          "spread": 61
+        },
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 438,
+            "spread": 117
+          },
+          {
+            "generation": 2,
+            "centre": 1027,
+            "spread": 159
+          },
+          {
+            "generation": 3,
+            "centre": 1532,
+            "spread": 159,
+            "extrapolated": true
+          }
+        ],
+        "note": "Added 2026-12 (generation model): alert on the larval emergence of each generation (High 5-25%, Moderate 25-95%; bands in config.py), degree-days with single sine from 1 January. Curves calibrated on the weekly outputs of the regional MRV models (Regione Emilia-Romagna, Servizio Fitosanitario, bulletins 'Modelli previsionali insetti' 2021-2026, 10 sites of the Bologna plain): model outputs, not field surveys; not verified in other areas; two generations calibrated and a third one extrapolated; then end of season (codling moth) or weather rules (the others). Thresholds from UC IPM Phenology Model Database.",
+        "season_end": false
+      },
+      "phenology_window_gdd_sine": [
+        520,
+        2675
+      ],
+      "note": "Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_flight = 150."
+    },
+    "Anarsia lineatella": {
+      "label": "Peach twig borer",
+      "t_base": 10.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        400,
+        2400
+      ],
+      "pheno_t_base": 5.0,
+      "generation_model": {
+        "thresholds": [
+          10.0,
+          31.1
+        ],
+        "first_flight": {
+          "centre": 289,
+          "spread": 31
+        },
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 483,
+            "spread": 57
+          },
+          {
+            "generation": 2,
+            "centre": 1097,
+            "spread": 96
+          },
+          {
+            "generation": 3,
+            "centre": 1698,
+            "spread": 96,
+            "extrapolated": true
+          }
+        ],
+        "note": "Added 2026-12 (generation model): alert on the larval emergence of each generation (High 5-25%, Moderate 25-95%; bands in config.py), degree-days with single sine from 1 January. Curves calibrated on the weekly outputs of the regional MRV models (Regione Emilia-Romagna, Servizio Fitosanitario, bulletins 'Modelli previsionali insetti' 2021-2026, 10 sites of the Bologna plain): model outputs, not field surveys; not verified in other areas; two generations calibrated and a third one extrapolated; then end of season (codling moth) or weather rules (the others). Thresholds from UC IPM Phenology Model Database. Full text checked on 11/12/2026: thresholds 10 and 31.1 C are in Brunner & Rice (1984), with a generation time of 514-612 DD; Zalom, Barnett, Rice & Weakley (1992) confirm about 600 DD per generation in California (means 592-610 DD between successive flights), the value used to place the third generation.",
+        "season_end": false
+      },
+      "phenology_window_gdd_sine": [
+        420,
+        2430
+      ]
+    }
+  },
+  "Pomegranate": {
+    "Alternaria alternata": {
+      "label": "Heart rot (black heart) and black spot",
+      "t_base": 10.0,
+      "t_optimal_min": 23.0,
+      "t_optimal_max": 27.0,
+      "phenology_window_gdd": [
+        100,
+        900
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "BBCH 60 (flowering)",
+      "pheno_bbch_end": "BBCH 71-73 (early fruit development)",
+      "ignore_rain_rule": true,
+      "source": "UC IPM Pomegranate - Alternaria fruit rot (black heart); Ezra, Kirshner, Hershcovich, Shtienberg & Kosto (2015) Plant Disease 99(4):496-501 (heart rot etiology, Israel); 'Factors affecting the occurrence and severity of blackmold of ripe tomato fruit caused by Alternaria alternata', Phytopathology 65:1352 doi:10.1094/phyto-65-1352 (tomato: sporulation optimum 27 C, inhibited below 15 C and above 33 C)",
+      "note": "Infections start in the orchard after rain during flowering and early fruit development; petal fall is the most susceptible stage (California); the fungus enters through the pistil/calyx (Israel). No pomegranate-specific temperature or wetness thresholds were found: the High band 23-27 C and RH > 70% are reused from the PDM Pistachio entry, the limits 15 and 33 C come from sporulation data on tomato. Rainfall is not quantified in the sources, so the rain rule is bypassed and RH is the moisture proxy. Window estimated on GDD10 (base chosen by analogy with Citrus/Vineyard in the PDM): flowering mainly April-May in the northern hemisphere and 120-210 days from flowering to harvest (Kumar et al. 2021; BBCH scale of Melgarejo et al. 1997), converted to GDD with the PDM reference weather series. Host-season windows are written [200, 2100]: with the engine's soft margin (12% of the width) the score is weighted from about 0.1 in winter to 1 at flowering and closes about one month after harvest. Not applicable where several flowering seasons per year are managed (tropical/subtropical India). ",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        165,
+        975
+      ]
+    },
+    "Coniella granati": {
+      "label": "Crown rot, twig blight and fruit rot",
+      "t_base": 5.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        200,
+        2100
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "BBCH 09-10 (bud break, weighted) / full from flowering",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "ignore_rain_rule": false,
+      "source": "Thomidis (2015) Eur. J. Plant Pathol. 141(1):45-50 doi:10.1007/s10658-014-0520-8; Gerin et al., Plant Disease (Coniella granati isolates causing pomegranate decline in Italy); Uysal et al. (2018) Turk. J. Agric. Food Sci. Technol. 6(4):471-478 doi:10.24925/turjaf.v6i4.471-478.1787",
+      "note": "Optimum 25-30 C for mycelial growth and conidial germination, total inhibition at 2-4 C and at 35 C (Greek, Italian and Californian isolates agree; in-vitro data). Fruit rot observed in pre- and postharvest after moist and cool periods (Turkey). No wetness or rainfall thresholds were found: RH > 80% is derived and the rain rule is bypassed. Requires 'Coniella' in _PATHOGEN_KEYWORDS. Corrected 2026-12 (entries that never reach High): the condition RH > 80% together with 25-30 C occurred 0.3 days a year on the 8 Tuscan test sites (hot days are dry). It is replaced by a rain event: at least 1 mm in 3 days with RH > 60% (High about 12 days a year, June-September). Basis: fruit infection through wounds (insect holes, bird pecks, thorn punctures, cracking: UC IPM Pomegranate guidelines); thermophilic, 25-30 C (Mincuzzi et al. 2020, Molecules 25(3):515). ASSUMED: the 1 mm of rain and RH > 60% have no source for this fungus; for the related Coniella diplodiella on grape 1 h of wetness is enough at 10-35 C (Plants 10(8):1696, 2021, doi:10.3390/plants10081696). Window estimated on GDD10 (base chosen by analogy with Citrus/Vineyard in the PDM): flowering mainly April-May in the northern hemisphere and 120-210 days from flowering to harvest (Kumar et al. 2021; BBCH scale of Melgarejo et al. 1997), converted to GDD with the PDM reference weather series. Host-season windows are written [200, 2100]: with the engine's soft margin (12% of the width) the score is weighted from about 0.1 in winter to 1 at flowering and closes about one month after harvest. Not applicable where several flowering seasons per year are managed (tropical/subtropical India). Mincuzzi et al. (2020) checked on the full text on 11/12/2026: thermophilic, 25-30 C; the article also reports a preference for 80% RH and infection at flowering or through the crown of young fruit, with latency until ripening. Mincuzzi et al. (2022, J. Fungi 8:475) read on 11/12/2026: the fungus overwinters in mummified fruit and wood and its spores are spread by rain and irrigation water; warm temperatures (22-32 C) and high humidity are preferred. This supports a rain condition; the amount (1 mm) remains an assumption.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        275,
+        2180
+      ]
+    },
+    "Botrytis cinerea": {
+      "label": "Grey mold",
+      "t_base": 0.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 35.0,
+      "min_wetness_hours_critical": 12,
+      "phenology_window_gdd": [
+        200,
+        2100
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "BBCH 60 (flowering)",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "ignore_rain_rule": true,
+      "source": "Mincuzzi et al. (2022) J. Fungi 8:475 (postharvest diseases of pomegranate, Italy; B. cinerea infects in the field at blossoming and stays latent); Munhuweyi et al. (2016) review of pomegranate diseases; Ciliberti et al. (2015) Phytopathology 105:325-333",
+      "note": "Temperature bands, RH > 70% and the wetness gate are reused from the PDM Vineyard entry; pomegranate-specific thresholds were not found. Window estimated on GDD10 (base chosen by analogy with Citrus/Vineyard in the PDM): flowering mainly April-May in the northern hemisphere and 120-210 days from flowering to harvest (Kumar et al. 2021; BBCH scale of Melgarejo et al. 1997), converted to GDD with the PDM reference weather series. Host-season windows are written [200, 2100]: with the engine's soft margin (12% of the width) the score is weighted from about 0.1 in winter to 1 at flowering and closes about one month after harvest. Not applicable where several flowering seasons per year are managed (tropical/subtropical India). Changed on 11/12/2026 by decision of Agrobit: wetness needed for High lowered from 15 to 12 h. Basis: infection of mature grape berries favoured at 15-25 C with 12-24 h of wetness, none at 5 C, no disease at 65% RH (Ciliberti, Fermaud, Roudet & Rossi 2015, Phytopathology 105:1090-1096, full text); the 15 h of version 2.0 had no confirmed source. On the example weather series (two seasons) the High days go from 46 to 108. Broome et al. (1995) read on 11/12/2026 (scan): berries infected after 4 h of wetness at 12-30 C (about 9% at 12 C, 37% at 20 C); after 24 h from 54% at 30 C to over 90% at 12-20 C.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        275,
+        2180
+      ]
+    },
+    "Colletotrichum gloeosporioides": {
+      "label": "Pomegranate anthracnose",
+      "t_base": 12.0,
+      "t_optimal_min": 24.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true,
+      "source": "Jamadar, Sataraddi, Patil, Jawadagi & Patil (2011) Status of pomegranate diseases of northern Karnataka in India. Acta Hortic. 890:501-507 (rains, high humidity and 20-27 C; most serious July-October); thesis Dr YSP UHF 2022 (C. acutatum: 25-35 C and RH > 80.5%); UF/IFAS PP349 Diseases of pomegranate in Florida",
+      "note": "Bands reused from the PDM entries for the same species complex (Avocado, Guava, Mango, Olive, Papaya); they are consistent with the pomegranate sources. Includes C. acutatum s.l. Window always open, as for the other warm-climate hosts in the PDM: seasonality is left to the temperature rules.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required"
+    },
+    "Xanthomonas axonopodis pv. punicae": {
+      "label": "Bacterial blight of pomegranate",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 31.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "source": "Thesis UAS Dharwad (2009) Epidemiology and management of bacterial blight of pomegranate; Sharma et al. (2017) J. Plant Pathol. 99(1) doi:10.4454/jpp.v99i1.3825; Sharma K.K., Sharma J., Jadhav V.T. (2015) Recent developments in bacterial blight of pomegranate and its management, in Awasthi L.P. (ed.) Recent Advances in the Diagnosis and Management of Plant Diseases, Springer India, doi:10.1007/978-81-322-2571-3_11",
+      "note": "Favourable: Tmax 29.4-35.6 C, Tmin 19.5-27.3 C, RH 63-87% and prolonged rainfall (Karnataka); the High band 25-31 C is the daily mean implied by those Tmax/Tmin ranges. Open conflict: at Solapur the disease correlated with RH and rainfall but not with temperature. Rainfall is not quantified in the sources: '5 mm' on the 3-day sum is derived and the '25 mm' twin rule keeps the High rule active under monsoon rain. Symptoms 21-39 days after infection. t_base 10 C is the PDM default. Present in India, Pakistan, South Africa, Turkey; quarantine organism in several countries. Requires 'Xanthomonas' in _PATHOGEN_KEYWORDS. Sharma, Sharma & Jadhav (2015) read in full on 11/12/2026: growth best at 23-30 C, none below 10 or above 40 C; symptoms at about 30 C in moist conditions; disease present all year at Solapur and fastest in the rainy season (July-September).",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required"
+    },
+    "Aphis punicae": {
+      "label": "Pomegranate aphid",
+      "t_base": 11.8,
+      "t_optimal_min": 22.5,
+      "t_optimal_max": 25.0,
+      "phenology_window_gdd": [
+        200,
+        2100
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "BBCH 09-10 (bud break, weighted) / full from flowering",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "source": "Bayhan, Olmez-Bayhan, Ulusoy & Brown (2005) Environ. Entomol. 34(1):22-26 doi:10.1603/0046-225X-34.1.22",
+      "note": "Lower developmental threshold 11.8 C, thermal constant 66.4 DD, optimum for growth, development and reproduction 22.5-25 C (tests at 17.5-27.5 C, Turkey). Above 27.5 C the response was not tested: the upper limit (Low above 30 C) is derived. Window estimated on GDD10 (base chosen by analogy with Citrus/Vineyard in the PDM): flowering mainly April-May in the northern hemisphere and 120-210 days from flowering to harvest (Kumar et al. 2021; BBCH scale of Melgarejo et al. 1997), converted to GDD with the PDM reference weather series. Host-season windows are written [200, 2100]: with the engine's soft margin (12% of the width) the score is weighted from about 0.1 in winter to 1 at flowering and closes about one month after harvest. Not applicable where several flowering seasons per year are managed (tropical/subtropical India). Full text checked on 11/12/2026: values confirmed (offspring per female highest at 22.5 C, lowest at 27.5 C).",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "phenology_window_gdd_sine": [
+        275,
+        2180
+      ]
+    },
+    "Ceratitis capitata": {
+      "label": "Mediterranean fruit fly",
+      "t_base": 10.0,
+      "t_optimal_min": 22.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        1300,
+        2200
+      ],
+      "pheno_t_base": 10.0,
+      "pheno_bbch_start": "BBCH 81 (beginning of ripening)",
+      "pheno_bbch_end": "BBCH 85-89 (harvest)",
+      "source": "Ricalde et al. (2012) J. Insect Sci. 12:33 doi:10.1673/031.012.3301; Duyck & Quilici (2002) Bull. Entomol. Res. 92:461-469; UC IPM phenology model database (lower threshold 9.7 C)",
+      "note": "Temperature bands reused from the PDM Citrus/Peach entries; the RH condition of those entries is NOT reused (no source found). Immature stages do not develop at 35 C and survival is best at 20-25 C (Ricalde et al. 2012); thermal constant 260 DD (Duyck & Quilici 2002). Window: fruit ripening to harvest (estimated). Window estimated on GDD10 (base chosen by analogy with Citrus/Vineyard in the PDM): flowering mainly April-May in the northern hemisphere and 120-210 days from flowering to harvest (Kumar et al. 2021; BBCH scale of Melgarejo et al. 1997), converted to GDD with the PDM reference weather series. Host-season windows are written [200, 2100]: with the engine's soft margin (12% of the width) the score is weighted from about 0.1 in winter to 1 at flowering and closes about one month after harvest. Not applicable where several flowering seasons per year are managed (tropical/subtropical India).  Monitoring notice added on 10/12/2026 (Agrobit decision): several overlapping generations, no start of season computable from weather alone; the alert can stay High for weeks and only says that the weather is favourable. Field monitoring (traps or scouting) is required before any decision; the app should show this notice (monitoring_required = true). Duyck & Quilici (2002) checked on the full text on 11/12/2026: 260 DD for the immature stages confirmed; larval threshold 10.2 C; no egg hatch at 35 C.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "monitoring_required": true,
+      "phenology_window_gdd_sine": [
+        1375,
+        2275
+      ]
+    },
+    "Cryptoblabes gnidiella": {
+      "label": "Honeydew moth",
+      "t_base": 12.0,
+      "phenology_window_gdd": [
+        120,
+        2500
+      ],
+      "pheno_t_base": 12.0,
+      "pheno_bbch_start": "first adult catches (120 DD)",
+      "pheno_bbch_end": "egg hatch of the 5th generation (2500 DD)",
+      "source": "Ozturk N. (2018) Creating a degree-day model of honeydew moth in pomegranate orchards. Turk. entomol. derg. 42(1):53-62 doi:10.16970/entoted.362264",
+      "note": "Degree-day model built in a pomegranate orchard (Tarsus, Turkey, 2008-2013): threshold 12.0 C from 1 January; first adults at 120 DD; egg hatch at 250 / 800 / 1375 / 1930 / 2500 DD for generations 1-5; flight ends late November-early December. Window on GDD base 12 C taken directly from that model. Temperature bands reused from the PDM Vineyard entry; its RH and rainfall conditions are NOT reused. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_generation = 250, gdd_second_generation = 800, gdd_third_generation = 1375.",
+      "evidence_level": "A",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "generation_model": {
+        "thresholds": [
+          12.0,
+          99.0
+        ],
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 390,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 2,
+            "centre": 940,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 3,
+            "centre": 1515,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 4,
+            "centre": 2070,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 5,
+            "centre": 2640,
+            "spread": 85,
+            "extrapolated": true
+          }
+        ],
+        "season_end": true,
+        "note": "Added 2026-12 (generation model from literature, NOT calibrated): threshold 12.0 C from 1 January, first adults at 120 DD (five-year mean 126.8), egg hatch from 250 / 800 / 1375 / 1930 / 2500 DD for generations 1-5 (degree-day model built in a pomegranate orchard, Tarsus, Turkey, 2008-2013: Ozturk 2018, Turk. entomol. derg. 42(1):53-62, doi:10.16970/entoted.362264). ASSUMED: spread of each hatching curve = 85 DD (15% of the interval between generations, as in the three moths calibrated on the Emilia-Romagna bulletins). Not verified in Italy. Full text checked on 11/12/2026: the source computes degree-days as the daily mean of minimum and maximum minus 12.0 C, so the model uses the same method (dd_method = mean) and not the single sine; it also recommends hanging the traps at 80 DD.",
+        "first_flight": {
+          "centre": 186,
+          "spread": 40
+        },
+        "dd_method": "mean"
+      },
+      "phenology_window_gdd_sine": [
+        195,
+        2640
+      ]
+    },
+    "Bactrocera dorsalis and B. zonata": {
+      "label": "Oriental and peach fruit flies",
+      "t_base": 10.0,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "phenology_window_gdd": [
+        0,
+        9999
+      ],
+      "pheno_t_base": 10.0,
+      "source": "Dongmo et al. (2021) J. Therm. Biol. 97:102877 doi:10.1016/j.jtherbio.2021.102877; Qureshi, Hussain, Carey & Dowell (1993) Pan-Pac. Entomol. 69(1):71-76; USDA-CAPS datasheet Bactrocera zonata",
+      "note": "B. dorsalis completes development between 15 and 33 C, 20-30 C favourable, best fecundity at 20-25 C, life-table parameters highest at 25-31 C; B. zonata: no larval development at 15 or 35 C, larval optimum 25-27 C and fastest development at 30 C. The same bands were applied to the PDM Mango/Guava entries in this update (they were High at 30-35 C with RH < 70%, in disagreement with these sources). Regional relevance: India. Monitoring notice added on 10/12/2026 (Agrobit decision): several overlapping generations, no start of season computable from weather alone; the alert can stay High for weeks and only says that the weather is favourable. Field monitoring (traps or scouting) is required before any decision; the app should show this notice (monitoring_required = true). Dongmo et al. (2021) checked on the full text on 11/12/2026: values confirmed (constant temperatures 10-35 C: no larvae at 10 C, no pupae at 35 C).",
+      "evidence_level": "B",
+      "status": "DRAFT 2026-12 - literature values, not field-validated; local calibration required",
+      "monitoring_required": true
+    }
+  },
+  "Vineyard": {
+    "Plasmopora viticola": {
+      "label": "Downy mildew",
+      "t_base": 8.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 33.0,
+      "phenology_window_gdd": [
+        100,
+        1400
+      ],
+      "rain_window_days": 1,
+      "pheno_t_base": 10.0,
+      "phenology_window_gdd_sine": [
+        165,
+        1480
+      ],
+      "note": "Sources added on 11/12/2026: infection efficiency highest at 15-20 C, little or none at 5 and 30 C, with 4-5 h of wetness at 15-20 C and 8-10 h at 10 and 25 C (Lalancette, Ellis & Madden 1988, Phytopathology 78:794-800, abstract; Caffi et al. 2016, Eur. J. Plant Pathol. 144:737-750, abstract); '3-10' rule for primary infections: at least 10 C, shoots of 10 cm, 10 mm of rain in 24-48 h (Rossi et al. 2008, full text). Changed on 11/12/2026 by decision of Agrobit: lower limit of the High band from 8 to 10 C (High 10-25 C, Moderate 5-10 and 25-30 C, with 5 mm of rain). On the example weather series no day changes class. t_base 8 C is kept for the degree-days of the entry. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: goidanich_rule = \"T>11C + RH>90% + rainfall>10mm in 24-48h after BBCH 12\"."
+    },
+    "Cryptoblabes gnidiella": {
+      "label": "Honeydew moth",
+      "t_base": 12.26,
+      "t_optimal_min": 25.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 35.0,
+      "phenology_window_gdd": [
+        500,
+        1600
+      ],
+      "pheno_t_base": 10.0,
+      "note": "Corrected 2026-12 (certain defects): rainfall cells set to 'whatever'. The ranges '15-25 mm' and '5-15 mm' were read as 'no condition' and '<5 mm' as a minimum of 5 mm on the Low rules; no source for a rainfall requirement of this moth was found. High and Moderate rules behave as before; the Low rules now apply without rain. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: gdd_first_generation = 250, gdd_second_generation = 800, gdd_third_generation = 1375.",
+      "generation_model": {
+        "thresholds": [
+          12.0,
+          99.0
+        ],
+        "larvae": [
+          {
+            "generation": 1,
+            "centre": 390,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 2,
+            "centre": 940,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 3,
+            "centre": 1515,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 4,
+            "centre": 2070,
+            "spread": 85,
+            "extrapolated": true
+          },
+          {
+            "generation": 5,
+            "centre": 2640,
+            "spread": 85,
+            "extrapolated": true
+          }
+        ],
+        "season_end": true,
+        "note": "Added 2026-12 (generation model from literature, NOT calibrated): threshold 12.0 C from 1 January, first adults at 120 DD (five-year mean 126.8), egg hatch from 250 / 800 / 1375 / 1930 / 2500 DD for generations 1-5 (degree-day model built in a pomegranate orchard, Tarsus, Turkey, 2008-2013: Ozturk 2018, Turk. entomol. derg. 42(1):53-62, doi:10.16970/entoted.362264). ASSUMED: spread of each hatching curve = 85 DD (15% of the interval between generations, as in the three moths calibrated on the Emilia-Romagna bulletins). Not verified in Italy. Full text checked on 11/12/2026: the source computes degree-days as the daily mean of minimum and maximum minus 12.0 C, so the model uses the same method (dd_method = mean) and not the single sine; it also recommends hanging the traps at 80 DD.",
+        "first_flight": {
+          "centre": 186,
+          "spread": 40
+        },
+        "dd_method": "mean"
+      },
+      "phenology_window_gdd_sine": [
+        575,
+        1685
+      ]
+    },
+    "Uncinula necator": {
+      "label": "Powdery mildew",
+      "t_base": 5.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 30.0,
+      "t_lethal_max": 36.0,
+      "phenology_window_gdd": [
+        80,
+        1400
+      ],
+      "pheno_t_base": 10.0,
+      "phenology_window_gdd_sine": [
+        145,
+        1480
+      ],
+      "note": "Source added on 11/12/2026 (full text): in the UC Davis risk index the risk rises on days with at least 6 h at 21-30 C and falls at 35 C; growth optimum 25 C, germination at 6-33 C, reproduction slower above 32 C (Gubler, Rademacher & Vasquez 1999, doi:10.1094/APSnetFeature-1999-0199). Humidity, source added on 11/12/2026 (full text): incidence and severity rise with humidity from 39% to an optimum near 85% RH at 25 C, and conidial germination falls above about 87% RH (Carroll & Wilcox 2003, Phytopathology 93(9):1137-1144). Changed on 11/12/2026 by decision of Agrobit: humidity band of the rules from 40-70% to 40-90%. On the example weather series the High days go from 87 to 126 in two seasons. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: wetness_effect = \"INHIBITORY — leaf wetness reduces conidial germination\"."
+    },
+    "Botrytis cinerea": {
+      "label": "Grey mold",
+      "t_base": 0.0,
+      "t_optimal_min": 15.0,
+      "t_optimal_max": 25.0,
+      "t_lethal_max": 35.0,
+      "min_wetness_hours_critical": 12,
+      "phenology_window_gdd": [
+        400,
+        2100
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": true,
+      "note": "Corrected 2026-12 (certain defects): phenology_window_gdd changed from [400, 1600] to [400, 2100] (base 10). At the reference site 1600 GDD10 is reached around 20 August, before ripening; 2100 corresponds to the first days of October. Calendar-to-GDD conversion on one site only: to be re-derived per area. Changed on 11/12/2026 by decision of Agrobit: wetness needed for High lowered from 15 to 12 h. Basis: infection of mature grape berries favoured at 15-25 C with 12-24 h of wetness, none at 5 C, no disease at 65% RH (Ciliberti, Fermaud, Roudet & Rossi 2015, Phytopathology 105:1090-1096, full text); the 15 h of version 2.0 had no confirmed source. On the example weather series (two seasons) the High days go from 33 to 80. Broome et al. (1995) read on 11/12/2026 (scan): berries infected after 4 h of wetness at 12-30 C (about 9% at 12 C, 37% at 20 C); after 24 h from 54% at 30 C to over 90% at 12-20 C. Keys of version 2.0 removed on 11/12/2026 because the engine does not read them: two_fifteens_rule = \"15C + 15h continuous leaf wetness -> epidemic threshold\".",
+      "phenology_window_gdd_sine": [
+        475,
+        2180
+      ]
+    },
+    "Phomopsis viticola": {
+      "label": "Phomopsis cane and leaf spot",
+      "t_base": 5.0,
+      "t_optimal_min": 16.0,
+      "t_optimal_max": 20.0,
+      "phenology_window_gdd": [
+        60,
+        500
+      ],
+      "pheno_t_base": 10.0,
+      "ignore_rain_rule": false,
+      "note": "Corrected 2026-12 (certain defects): ignore_rain_rule changed from true to false. The rules ask for 5 mm (High) and 2 mm (Moderate) but the flag disabled them. Spores are released and dispersed during rain events (Anco et al. 2013 Plant Disease 97:579); infection depends on temperature and wetness duration (Erincik et al. 2003 Plant Disease 87:832-840). Requires the engine fix C3. Full text checked on 11/12/2026: optimum for leaf and cane infection 16-20 C, little or no disease at 5 and 35 C (Erincik et al. 2003); the High band 15-25 C of version 2.0 is wider than this optimum. Corrected on 11/12/2026: High band narrowed from 15-25 to 15-20 C, Moderate 20-30 C (was 25-30), t_optimal 15-25 -> 16-20 C, on the optimum given by Erincik et al. (2003). The rain conditions are unchanged. Anco, Madden & Ellis (2013) read in full on 11/12/2026: spores are splashed by rain; sporulation between 4 and 36 C, optimum near 21 C.",
+      "phenology_window_gdd_sine": [
+        120,
+        575
+      ]
+    },
+    "Guignardia bidwelli": {
+      "label": "Black rot",
+      "t_base": 10.0,
+      "t_optimal_min": 20.0,
+      "t_optimal_max": 28.0,
+      "phenology_window_gdd": [
+        80,
+        1050
+      ],
+      "pheno_t_base": 10.0,
+      "min_wetness_hours_critical": 9.0,
+      "note": "Corrected 2026-12 (long-lasting alerts, open literature): min_wetness_hours_critical = 9 added and temperature bands changed (High 15-29 C, was 15-25; Moderate 10-15 and 29-32 C, was 5-15 and 25-30). Basis: minimum leaf wetness for infection 24 h at 10 C, 9 h at 15.5 C, 7 h at 21 and 24 C, 6 h at 26.5 C, 9 h at 29 C, 12 h at 32 C; no infection at 7 C after 48 h; above 32 C not tested (Spotts 1977, Phytopathology 67:1378-1381, table read in the article; American and hybrid cultivars, potted plants). Before, High needed only RH > 70% at 15-25 C. Wetness is the engine's estimate from daily RH and rain, not a measurement.",
+      "phenology_window_gdd_sine": [
+        145,
+        1135
+      ]
+    }
+  }
+}

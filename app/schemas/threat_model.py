@@ -7,6 +7,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, UUID4, Field, StringConstraints, field_validator, model_validator
 
 from schemas.provenance import ProvenanceIn, ProvenanceOut, ProvenanceUpdate
+from utils import iagro_pdm
 from utils.threat_model_warnings import collect_warnings
 
 
@@ -174,7 +175,15 @@ class ThreatModelDB(ProvenanceOut):
 
     @model_validator(mode="after")
     def populate_warnings(self) -> "ThreatModelDB":
-        """Adds the warnings of collect_warnings for the stored definition."""
+        """Adds the warnings of collect_warnings for the stored definition.
+
+        A model of Agrobit's iAgro PDM package shows the package's rules and parameters instead (for reading: the
+        package calculates it, see utils.iagro_pdm).
+        """
+        engine = iagro_pdm.engine_of(self.definition)
+        if engine:
+            self.definition = iagro_pdm.display_definition(engine)
+            return self
         if isinstance(self.definition, dict):
             self.warnings = collect_warnings(self.definition)
         return self

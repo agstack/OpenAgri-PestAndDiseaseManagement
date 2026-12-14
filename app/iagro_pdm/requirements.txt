@@ -1,0 +1,7 @@
+pandas
+numpy
+openpyxl
+xlrd
+matplotlib
+reportlab
+requests
