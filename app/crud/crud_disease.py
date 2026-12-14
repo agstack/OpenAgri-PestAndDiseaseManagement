@@ -39,6 +39,7 @@ class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
         On a database error the session is rolled back and the SQLAlchemyError is raised again.
         """
         obj_in_data = jsonable_encoder(disease_schema)
+        obj_in_data["model_uuid"] = disease_schema.model_uuid  # a UUID, not the text jsonable_encoder makes of it
         disease_db_obj = Disease(**obj_in_data)
         disease_db_obj.gdd_points = [GDDInterval(**jsonable_encoder(x)) for x in gdd_points]
         db.add(disease_db_obj)

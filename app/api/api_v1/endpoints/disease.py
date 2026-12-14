@@ -7,6 +7,7 @@ import crud
 from api import deps
 from schemas import ListDisease, InputDisease, DiseaseDB, Message, CreateDisease, UpdateDiseaseModel
 from schemas.disease import eppo_code_problem
+from schemas.provenance import PROVENANCE_FIELDS
 from pydantic import UUID4
 
 from http import HTTPStatus
@@ -58,7 +59,8 @@ def create_disease(
                 name=input_obj.name,
                 eppo_code=input_obj.eppo_code,
                 base_gdd=input_obj.base_gdd,
-                description=input_obj.description
+                description=input_obj.description,
+                **input_obj.model_dump(include=set(PROVENANCE_FIELDS)),
             ),
             gdd_points=input_obj.gdd_points
         )

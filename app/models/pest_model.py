@@ -8,12 +8,13 @@ from uuid import uuid4
 from sqlalchemy.orm import Mapped, relationship
 
 from db.base_class import Base
+from models.provenance import ModelProvenance
 
 if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
     from models.cultivation import Cultivation
     from models.rule import Rule
 
-class PestModel(Base):
+class PestModel(ModelProvenance, Base):
     """A pest model: its rules give the risk index, its cultivations say what it applies to."""
     __tablename__ = "pest"
 

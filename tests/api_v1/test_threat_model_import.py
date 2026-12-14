@@ -76,7 +76,8 @@ def workbook(*rows, header=HEADER) -> bytes:
 
 
 def upload(client, content: bytes):
-    return client.post("/import-excel/", files={"file": ("models.xlsx", content)})
+    return client.post("/import-excel/", files={"file": ("models.xlsx", content)},
+                       data={"author": "Test author", "citation": "Test citation"})
 
 
 def stored(make_session):

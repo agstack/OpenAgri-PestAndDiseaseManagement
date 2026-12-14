@@ -63,6 +63,8 @@ def pest(**changes):
         "eppo_code": "CARPPO",
         "base_gdd": 10,
         "description": "Cydia pomonella",
+        "author": "Test author",
+        "citation": "Test citation",
         "gdd_points": [
             {"start": 0, "end": 250, "descriptor": "First flight"},
             {"start": 250, "end": 500, "descriptor": "Egg laying"},
@@ -118,7 +120,8 @@ class TestCreate:
         with pytest.raises(IntegrityError):
             crud.disease.create_with_gdd_points(
                 db=db,
-                disease_schema=CreateDisease(name="X", eppo_code="XXXXX", base_gdd=5, description=None),
+                disease_schema=CreateDisease(name="X", eppo_code="XXXXX", base_gdd=5, description=None,
+                                             author="Test author", citation="Test citation"),
                 gdd_points=[broken_point],
             )
         assert stored(make_session) == (0, 0)

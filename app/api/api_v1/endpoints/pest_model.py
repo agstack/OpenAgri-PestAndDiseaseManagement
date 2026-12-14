@@ -41,10 +41,12 @@ def create_pest_model(
 @router.post("/upload-excel/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
 def upload_pest_model(
         excel_file: Annotated[UploadFile, File()],
+        provenance: Annotated[dict, Depends(deps.provenance_form)],
         db: deps.DbSession
 ) -> Message:
     """
-    Upload pest models via a definition file (excel)
+    Upload pest models via a definition file (excel). Who made them and where their values come from are form fields
+    sent with the file (author and citation required); every model created gets them.
     """
 
     df = pd.read_excel(excel_file.file)
@@ -58,7 +60,8 @@ def upload_pest_model(
             name = disease,
             description=None,
             geo_areas_of_application=None,
-            cultivations=[]
+            cultivations=[],
+            **provenance,
         )
 
         pest_model_db = crud.pest_model.create(db=db, obj_in=pest_schema)

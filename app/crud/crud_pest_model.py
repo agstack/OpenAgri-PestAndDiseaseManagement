@@ -7,6 +7,7 @@ from crud.base import CRUDBase
 
 from models import PestModel, Cultivation, Rule, Condition
 from schemas import CreatePestModel, UpdatePestModel
+from schemas.provenance import PROVENANCE_FIELDS
 
 
 class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
@@ -23,7 +24,8 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
 
         """Saves a pest model and its cultivations; None (and nothing left saved) when the database refuses either."""
         pest_model_db = PestModel(name=obj_in.name, description=obj_in.description,
-                                  geo_areas_of_application=obj_in.geo_areas_of_application)
+                                  geo_areas_of_application=obj_in.geo_areas_of_application,
+                                  **obj_in.model_dump(include=set(PROVENANCE_FIELDS)))
 
         # Attempt to create a pest model entity
         db.add(pest_model_db)

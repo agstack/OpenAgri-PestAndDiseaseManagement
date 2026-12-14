@@ -361,7 +361,7 @@ def _refuse_if_problems(errors: list) -> None:
         )
 
 
-def _add_threat_models(db: Session, cp_rules: dict) -> tuple[int, int]:
+def _add_threat_models(db: Session, cp_rules: dict, provenance: Optional[dict] = None) -> tuple[int, int]:
     """Adds a crop for every new crop name and a threat model for every new (crop, pest), all in the session;
     returns (crops added, threat models added). Nothing is committed here."""
     created_crops = 0
@@ -387,11 +387,13 @@ def _add_threat_models(db: Session, cp_rules: dict) -> tuple[int, int]:
         definition = ThreatModelDefinition(
             bio_params=BioParams(), fuzzy_rules=[FuzzyRule(**r) for r in rules]
         )
+        # Every model of the file has the same source; each gets its own model_uuid.
         tm_in = ThreatModelCreate(
             scientific_name=name,
             common_name=name,
             definition=definition,
             crop_id=crop_obj.id,
+            **(provenance or {}),
         )
         db.add(ThreatModel(
             **tm_in.model_dump(exclude={"definition"}),
@@ -405,6 +407,7 @@ def _add_threat_models(db: Session, cp_rules: dict) -> tuple[int, int]:
 @router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
 def import_from_excel(
     file: Annotated[UploadFile, File()],
+    provenance: Annotated[dict, Depends(deps.provenance_form)],
     db: deps.DbSession,
 ):
     """Bulk import fuzzy rules from db_crops_PDM.xlsx format.
@@ -412,6 +415,9 @@ def import_from_excel(
     Creates Crop records (if not present) and ThreatModel records grouped by
     (crop, pest). Existing crops are matched by name; existing threat models
     matched by (scientific_name, crop_id) are skipped.
+
+    Who made the models and where their values come from are form fields sent with the file (author and citation
+    required; version, license, validation_status, validation_note optional); every model created gets them.
 
     All or nothing: every row is checked first. If any row has a problem the answer is
     422 with {"message", "errors": [{"row", "column", "message"}]} and nothing is saved;
@@ -422,7 +428,7 @@ def import_from_excel(
     _refuse_if_problems(errors)
 
     try:
-        created_crops, created_tms = _add_threat_models(db, cp_rules)
+        created_crops, created_tms = _add_threat_models(db, cp_rules, provenance)
         db.commit()
     except SQLAlchemyError as e:
         db.rollback()

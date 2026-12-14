@@ -2,9 +2,9 @@
 is installed (with GateKeeper, without it, or offline).
 """
 
-from typing import Annotated, Generator
+from typing import Annotated, Generator, Optional
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Form, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -149,3 +149,35 @@ def is_offline_deployment():
             status_code=403,
             detail="This endpoint is only available in offline deployment mode."
         )
+
+
+def provenance_form(
+    author: Annotated[str, Form(description="Who made the models in the file: company, institute or person.")],
+    citation: Annotated[str, Form(description="Where their values come from: a paper (with DOI), a report or a page.")],
+    version: Annotated[Optional[str], Form()] = None,
+    license: Annotated[Optional[str], Form(description="The models' licence, e.g. Apache-2.0.")] = None,
+    validation_status: Annotated[Optional[str], Form(description="unknown, literature, expert_reviewed or "
+                                                                 "field_validated")] = None,
+    validation_note: Annotated[Optional[str], Form(description="What was checked, where and when.")] = None,
+) -> dict:
+    """Who made the models of an uploaded file and where their values come from: form fields sent with the file.
+
+    Checked as for a single model (author and citation required); 422 otherwise. Each model then gets its own
+    model_uuid.
+    """
+    from pydantic import ValidationError
+    from schemas.provenance import ProvenanceIn
+
+    given = {"author": author, "citation": citation, "version": version, "license": license,
+             "validation_note": validation_note}
+    if validation_status is not None:
+        given["validation_status"] = validation_status
+    try:
+        checked = ProvenanceIn(**given)
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=[{"loc": ["body", *map(str, err["loc"])], "msg": err["msg"], "type": err["type"]}
+                    for err in e.errors()],
+        ) from e
+    return checked.model_dump(exclude={"model_uuid"})

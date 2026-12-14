@@ -35,6 +35,10 @@ def mock_db_session() -> MagicMock:
     return MagicMock(spec=Session)
 
 
+# Who made a test model and where its values come from (required when a model is added).
+SOURCE = {"author": "Test author", "citation": "Test citation"}
+
+
 def _make_tm(scientific_name: str = "Venturia inaequalis") -> MagicMock:
     crop_id = uuid.uuid4()
     obj = MagicMock(spec=ThreatModel)
@@ -45,6 +49,13 @@ def _make_tm(scientific_name: str = "Venturia inaequalis") -> MagicMock:
     obj.note            = None
     obj.definition      = SAMPLE_DEFINITION
     obj.crop_id         = crop_id
+    obj.model_uuid      = uuid.uuid4()
+    obj.version         = None
+    obj.author          = "Test author"
+    obj.citation        = "Test citation"
+    obj.license         = None
+    obj.validation_status = "unknown"
+    obj.validation_note = None
     return obj
 
 
@@ -85,6 +96,7 @@ class TestThreatModelAPI:
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         mock_crud.threat_model.create.return_value = tm
         payload = {
+            **SOURCE,
             "scientific_name": "Venturia inaequalis",
             "common_name":     "Apple scab",
             "definition":      SAMPLE_DEFINITION,
@@ -98,6 +110,7 @@ class TestThreatModelAPI:
         mock_crud = mocker.patch(self.CRUD)
         mock_crud.crop.get.return_value = None
         payload = {
+            **SOURCE,
             "scientific_name": "X",
             "common_name":     "Y",
             "definition":      SAMPLE_DEFINITION,
@@ -140,6 +153,7 @@ class TestThreatModelAPI:
         mock_crud = mocker.patch(self.CRUD)
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         payload = {
+            **SOURCE,
             "scientific_name": "X",
             "common_name":     "Y",
             "definition":      {"bio_params": {}, "fuzzy_rules": []},
@@ -152,6 +166,7 @@ class TestThreatModelAPI:
         mock_crud = mocker.patch(self.CRUD)
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         payload = {
+            **SOURCE,
             "scientific_name": "X",
             "common_name":     "Y",
             "definition": {
@@ -173,6 +188,7 @@ class TestThreatModelAPI:
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         mock_crud.threat_model.create.return_value = tm
         payload = {
+            **SOURCE,
             "scientific_name": "Venturia inaequalis",
             "common_name":     "Apple scab",
             "definition": {
@@ -193,6 +209,7 @@ class TestThreatModelAPI:
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         mock_crud.threat_model.create.return_value = tm
         payload = {
+            **SOURCE,
             "scientific_name": "Venturia inaequalis",
             "common_name":     "Apple scab",
             "definition":      SAMPLE_DEFINITION,
@@ -213,6 +230,7 @@ class TestThreatModelAPI:
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         mock_crud.threat_model.create.return_value = tm
         payload = {
+            **SOURCE,
             "scientific_name": "X",
             "common_name":     "Y",
             "definition":      trivial_def,
@@ -237,6 +255,7 @@ class TestThreatModelAPI:
         mock_crud.crop.get.return_value = MagicMock(spec=Crop)
         mock_crud.threat_model.create.return_value = tm
         payload = {
+            **SOURCE,
             "scientific_name": "X",
             "common_name":     "Y",
             "definition":      empty_bio_def,

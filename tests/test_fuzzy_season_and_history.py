@@ -30,7 +30,9 @@ TODAY = datetime.date.today()
 YESTERDAY = TODAY - DAY
 LAT, LON = 38.31, 23.73
 FC_PARCEL = {"location": {"lat": LAT, "long": LON}}
-ROW_KEYS = {"date", "scientific_name", "common_name", "risk_score", "risk_class", "detail"}
+# Each result row also names the model that gave it (its model_uuid and version).
+ROW_KEYS = {"date", "scientific_name", "common_name", "risk_score", "risk_class", "detail", "model_uuid",
+            "model_version"}
 
 
 # ─── synthetic weather ───────────────────────────────────────────────────────

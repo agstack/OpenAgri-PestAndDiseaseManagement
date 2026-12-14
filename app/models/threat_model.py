@@ -8,12 +8,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.base_class import Base
+from models.provenance import ModelProvenance
 
 if TYPE_CHECKING:  # for the relationships' type hints only; SQLAlchemy resolves the names itself
     from models.crop import Crop
 
 
-class ThreatModel(Base):
+class ThreatModel(ModelProvenance, Base):
     """A risk model of one pest on one crop; `definition` holds its biological parameters and fuzzy rules."""
     __tablename__ = "threat_model"
 

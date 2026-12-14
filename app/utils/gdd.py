@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import crud
 from models import Parcel, Disease
 from schemas import GDDResponseChunk, GDDResponse, DiseaseModel
+from schemas.provenance import provenance_of
 
 from uuid import uuid4
 
@@ -287,6 +288,7 @@ def calculate_base(
 
         response_value.append(
             DiseaseModel(
+                **provenance_of(disease_model),
                 name=disease_model.name,
                 eppo_code=disease_model.eppo_code,
                 base_gdd=disease_model.base_gdd,

@@ -78,6 +78,8 @@ def model(crop_id, bio=None, **changes):
         "note": None,
         "definition": {"bio_params": dict(BIO) if bio is None else bio, "fuzzy_rules": [RULE]},
         "crop_id": crop_id,
+        "author": "Test author",
+        "citation": "Test citation",
     }
     body.update(changes)
     return body

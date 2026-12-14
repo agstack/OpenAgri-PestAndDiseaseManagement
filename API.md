@@ -98,6 +98,10 @@ You can learn more about the WKT format standard [here](https://en.wikipedia.org
 Create a representation of a crop disease within the system.
 ```
 
+`author` and `citation` are required for every new model (fuzzy risk models too); `version`, `license`,
+`validation_status` (`unknown`, `literature`, `expert_reviewed` or `field_validated`), `validation_note` and
+`model_uuid` are optional. See [MODELS.md](MODELS.md).
+
 <h3> Request body: </h3>
 
 ```json
@@ -106,6 +110,10 @@ Create a representation of a crop disease within the system.
   "eppo_code": "LPTNDE",
   "base_gdd": 0,
   "description": "The Colorado potato beetle is a beetle known for being a major pest of potato crops.",
+  "author": "Who made the model: company, institute or person (required)",
+  "citation": "Where its values come from: a paper with DOI, a report or a web page (required)",
+  "version": "1.0",
+  "validation_status": "literature",
   "gdd_points": [
     {
       "start": 0,
@@ -150,6 +158,13 @@ Create a representation of a crop disease within the system.
   "eppo_code": "LPTNDE",
   "base_gdd": 0,
   "description": "The Colorado potato beetle is a beetle known for being a major pest of potato crops.",
+  "model_uuid": "6f0e1d4c-2b4a-4f6e-9d1a-3c5b7a9e8f10",
+  "version": "1.0",
+  "author": "Who made the model",
+  "citation": "Where its values come from",
+  "license": null,
+  "validation_status": "literature",
+  "validation_note": null,
   "gdd_points": [
     {
       "start": 0,

@@ -436,7 +436,8 @@ def calculate_fuzzy_risk(
                    averages; no risk is returned for them.
 
     Returns DataFrame with columns:
-      date, scientific_name, common_name, risk_score, risk_class, detail
+      date, scientific_name, common_name, risk_score, risk_class, detail,
+      and model_uuid, model_version (the model that gave the risk; None for models without them)
     """
     extra_t_bases = {
         float(v if (v := (tm.definition.get("bio_params") or {}).get("t_base")) is not None else 5.0)
@@ -455,6 +456,9 @@ def calculate_fuzzy_risk(
         if not rules:
             continue
 
+        model_uuid    = getattr(tm, "model_uuid", None)
+        model_uuid    = str(model_uuid) if model_uuid is not None else None
+        model_version = getattr(tm, "version", None)
         for _, row in enriched.iterrows():
             res = score_day(row, rules, tm.scientific_name, bio_params)
             results.append({
@@ -464,6 +468,8 @@ def calculate_fuzzy_risk(
                 "risk_score":     res["score"],
                 "risk_class":     res["risk_class"],
                 "detail":         res["detail"],
+                "model_uuid":     model_uuid,
+                "model_version":  model_version,
             })
 
     return pd.DataFrame(results)
@@ -650,6 +656,20 @@ def _observed_daily_df_cached(
     return daily.sort_values("date").reset_index(drop=True)
 
 
+def _model_node(row) -> dict:
+    """The JSON-LD node of the model that gave a risk: named by its model_uuid, the same on every installation."""
+    model_uuid = row.get("model_uuid") if hasattr(row, "get") else None
+    node = {
+        "@id":   f"urn:openagri:pdm:model:{model_uuid or uuid.uuid4()}",
+        "@type": ["Sensor", "FuzzyRiskModel"],
+        "name":  "Fuzzy Pest & Disease Risk Model",
+    }
+    version = row.get("model_version") if hasattr(row, "get") else None
+    if version:
+        node["version"] = version
+    return node
+
+
 def _results_to_jsonld(results_df: pd.DataFrame, parcel, include_meta: bool = True) -> dict:
     """Convert calculate_fuzzy_risk output to OpenAGRI JSON-LD envelope."""
     graph = []
@@ -678,11 +698,7 @@ def _results_to_jsonld(results_df: pd.DataFrame, parcel, include_meta: bool = Tr
                 "name":  sci_name,
                 "commonName": common,
             },
-            "madeBySensor": {
-                "@id":   f"urn:openagri:fuzzyRisk:model:{uuid.uuid4()}",
-                "@type": ["Sensor", "FuzzyRiskModel"],
-                "name":  "Fuzzy Pest & Disease Risk Model v2.0",
-            },
+            "madeBySensor": _model_node(grp.iloc[0]),
             "hasFeatureOfInterest": {
                 "@id":   f"urn:openagri:fuzzyRisk:foi:{uuid.uuid4()}",
                 "@type": ["FeatureOfInterest", "Point"],

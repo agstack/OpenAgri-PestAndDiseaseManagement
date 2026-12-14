@@ -7,6 +7,8 @@ from typing import Annotated, Optional, List
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from pydantic import UUID4
 
+from schemas.provenance import ProvenanceIn, ProvenanceOut, ProvenanceUpdate
+
 # Accumulated growing degree-days (°C·day) a GDD interval may start or end at.
 # A whole year at a 30 °C daily mean above a base of 0 °C adds up to about 11,000, so 100,000
 # leaves plenty of room while staying far below the database's 32-bit Integer column
@@ -39,7 +41,7 @@ FilledText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 EppoCode = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(_eppo_code)]
 
 
-class CreateDisease(BaseModel):
+class CreateDisease(ProvenanceIn):
     """A pest as saved, without its stages."""
     name: str
     eppo_code: str
@@ -57,8 +59,8 @@ class GDDIntervalDB(BaseModel):
     descriptor: str
 
 
-class DiseaseDB(BaseModel):
-    """A stored pest with its GDD stages."""
+class DiseaseDB(ProvenanceOut):
+    """A stored pest with its GDD stages and where it comes from."""
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID4
@@ -92,8 +94,9 @@ class GDDIntervalInput(_GDDBounds):
     pass
 
 
-class InputDisease(BaseModel):
-    """A new pest: name, EPPO code, base temperature, optional description, and at least one GDD stage."""
+class InputDisease(ProvenanceIn):
+    """A new pest: name, EPPO code, base temperature, optional description, at least one GDD stage, and who made
+    the model and where its values come from."""
     name: FilledText
     eppo_code: EppoCode
     base_gdd: int = Field(ge=MIN_BASE_TEMPERATURE, le=MAX_BASE_TEMPERATURE)
@@ -109,8 +112,8 @@ class GDDResponseChunk(BaseModel):
     descriptor: str
 
 
-class DiseaseModel(BaseModel):
-    """A pest with its stages and its calculated degree days."""
+class DiseaseModel(ProvenanceOut):
+    """A pest with its stages, its calculated degree days, and the model that gave them."""
     name: str
     eppo_code: str
     base_gdd: int
@@ -124,7 +127,7 @@ class UpdateGDDInterval(_GDDBounds):
     pass
 
 
-class UpdateDiseaseModel(BaseModel):
+class UpdateDiseaseModel(ProvenanceUpdate):
     """Only the fields sent are changed.
 
     A changed EPPO code is checked by the endpoint (eppo_code_problem), so a pest saved earlier with another code can

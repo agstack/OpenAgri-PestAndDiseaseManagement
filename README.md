@@ -416,7 +416,7 @@ The `meta` / `detail` field contains debug information: best-matched rule, fuzzy
 # Contribution
 See the [contributing guide](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md), and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
-The fuzzy risk engine (biological parameters, fuzzy rule sets, and domain expertise on pest/disease modelling) was developed in collaboration with **Agrobit S.r.l.**, whose agronomic knowledge underpins the threat model definitions used in this service.
+The fuzzy risk models (biological parameters, fuzzy rule sets, and domain expertise on pest and disease modelling) are the iAgro Pest & Disease Fuzzy Risk Model of **[Agrobit srl](https://agrobit.ag/en/)**, version 2.0, made in the SmartCherry project (OpenAgri Open Call, SIP10) and adapted for this service by VLF. None of the models is field-validated: use their results as an indication of risk, together with field monitoring. [MODELS.md](MODELS.md) lists every model with who made it, where its values come from and how far it has been checked; a model added through the API needs an author and a citation.
 
 # License
 This project code is licensed under the Apache License 2.0, see the [LICENSE](LICENSE) file for more details.

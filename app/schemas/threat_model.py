@@ -6,6 +6,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, UUID4, Field, StringConstraints, field_validator, model_validator
 
+from schemas.provenance import ProvenanceIn, ProvenanceOut, ProvenanceUpdate
 from utils.threat_model_warnings import collect_warnings
 
 
@@ -122,8 +123,8 @@ class ThreatModelDefinition(BaseModel):
     fuzzy_rules: List[FuzzyRule] = Field(..., min_length=1)
 
 
-class ThreatModelCreate(BaseModel):
-    """A new risk model of a pest on a crop."""
+class ThreatModelCreate(ProvenanceIn):
+    """A new risk model of a pest on a crop, with who made it and where its values come from."""
     scientific_name: ThreatModelName
     common_name:     ThreatModelName
     label:           Optional[str] = Field(None, max_length=50)
@@ -134,7 +135,7 @@ class ThreatModelCreate(BaseModel):
     _blank_as_none = field_validator("label", "note", mode="before")(_blank_as_none)
 
 
-class ThreatModelUpdate(BaseModel):
+class ThreatModelUpdate(ProvenanceUpdate):
     """Only the fields sent are changed; a definition sent replaces the stored one as a whole.
 
     The endpoint checks that a changed crop_id names a crop that exists.
@@ -158,8 +159,8 @@ class ThreatModelUpdate(BaseModel):
         return value
 
 
-class ThreatModelDB(BaseModel):
-    """A stored risk model, with warnings about a definition that can't tell weather apart."""
+class ThreatModelDB(ProvenanceOut):
+    """A stored risk model, where it comes from, and warnings about a definition that can't tell weather apart."""
     model_config = ConfigDict(from_attributes=True)
 
     id:              UUID4
