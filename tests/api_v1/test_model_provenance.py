@@ -151,7 +151,8 @@ class TestModelUuid:
 
 
 class TestChangingTheSource:
-    def test_status_and_note_can_be_changed(self, tm_client, crop_id):
+    def test_status_and_note_can_be_changed(self, tm_client, crop_id, monkeypatch):
+        monkeypatch.setattr(deps, "_is_platform_admin", lambda token: True)
         made = tm_client.post("/", json=threat_model(crop_id)).json()
         r = tm_client.patch(f"/{made['id']}/", json={"validation_status": "expert_reviewed",
                                                     "validation_note": "Reviewed by an agronomist, 2027."})
@@ -240,3 +241,87 @@ class TestTheMigration:
         listed = {(c, s) for table in (migration._AGROBIT_V2, migration._VLF) for c, ss in table.items() for s in ss}
         assert listed == shipped and len(listed) == 58
         assert set(migration._VLF) == {"Potato", "Sugar Beets"}
+
+
+class TestWhoMaySetTheValidation:
+    """Reviewed by an expert or checked in the field: a platform admin, with a note; who and when are recorded."""
+
+    @pytest.fixture
+    def signed_in(self, db):
+        """A client whose token says who is signed in, and a switch for whether GateKeeper calls them a platform admin."""
+        import jwt
+        admin = {"value": False}
+        token = jwt.encode({"username": "fmis_admin", "user_id": 7}, "test-key", algorithm="HS256")
+        app = FastAPI()
+        app.include_router(tm_router)
+        app.dependency_overrides[deps.get_db] = lambda: db
+        app.dependency_overrides[deps.get_jwt] = lambda: token
+        original = deps._is_platform_admin
+        deps._is_platform_admin = lambda t: admin["value"]
+        with TestClient(app) as c:
+            yield c, admin
+        deps._is_platform_admin = original
+
+    def test_anyone_can_add_a_model_from_the_literature_and_it_is_recorded(self, signed_in, db, crop_id):
+        c, _ = signed_in
+        r = c.post("/", json=threat_model(crop_id, validation_status="literature"))
+        assert r.status_code == 200, r.text
+        assert r.json()["validation_set_by"] == "fmis_admin" and r.json()["validation_set_at"]
+
+    @pytest.mark.parametrize("status", ["expert_reviewed", "field_validated"])
+    def test_the_higher_levels_need_a_platform_admin(self, signed_in, db, crop_id, status):
+        c, admin = signed_in
+        body = threat_model(crop_id, validation_status=status, validation_note="Trap counts, Messinia, 2027.")
+        r = c.post("/", json=body)
+        assert r.status_code == 403 and "platform admins" in r.json()["detail"]
+        assert db.query(ThreatModel).count() == 0
+        admin["value"] = True
+        r = c.post("/", json=body)
+        assert r.status_code == 200 and r.json()["validation_set_by"] == "fmis_admin"
+
+    @pytest.mark.parametrize("status", ["expert_reviewed", "field_validated"])
+    def test_the_higher_levels_need_a_note(self, signed_in, crop_id, status):
+        c, admin = signed_in
+        admin["value"] = True
+        r = c.post("/", json=threat_model(crop_id, validation_status=status))
+        assert r.status_code == 422 and "validation_note" in r.text
+
+    def test_raising_a_status_later_needs_an_admin_too(self, signed_in, crop_id):
+        c, admin = signed_in
+        made = c.post("/", json=threat_model(crop_id)).json()
+        change = {"validation_status": "field_validated", "validation_note": "Trap counts, Messinia, 2027."}
+        assert c.patch(f"/{made['id']}/", json=change).status_code == 403
+        admin["value"] = True
+        assert c.patch(f"/{made['id']}/", json=change).json()["validation_status"] == "field_validated"
+
+    def test_a_verified_status_keeps_needing_its_note(self, signed_in, crop_id):
+        c, admin = signed_in
+        admin["value"] = True
+        made = c.post("/", json=threat_model(crop_id, validation_status="expert_reviewed",
+                                             validation_note="Reviewed by an agronomist.")).json()
+        assert c.patch(f"/{made['id']}/", json={"validation_note": ""}).status_code == 422
+
+    def test_other_changes_dont_touch_who_set_it(self, signed_in, crop_id):
+        c, admin = signed_in
+        made = c.post("/", json=threat_model(crop_id, validation_status="literature")).json()
+        admin["value"] = False
+        r = c.patch(f"/{made['id']}/", json={"label": "A label"})
+        assert r.status_code == 200 and r.json()["validation_set_at"] == made["validation_set_at"]
+
+    def test_an_imported_file_goes_no_higher_than_the_literature(self, signed_in, db):
+        c, admin = signed_in
+        admin["value"] = True
+        r = TestImportingAFile()._upload(c, {**SOURCE, "validation_status": "expert_reviewed",
+                                             "validation_note": "Reviewed."})
+        assert r.status_code == 422 and "at most 'literature'" in r.text
+        assert db.query(ThreatModel).count() == 0
+
+    def test_gatekeeper_says_who_is_a_platform_admin(self, monkeypatch):
+        from core.config import settings
+        from utils.gatekeeper_client import GatekeeperClient
+        monkeypatch.setattr(settings, "USING_GATEKEEPER", True)
+        monkeypatch.setattr(settings, "DISABLE_AUTH", False)
+        for answer, expected in (({"username": "a", "is_platform_admin": True}, True),
+                                 ({"username": "b", "is_platform_admin": False}, False), (None, False)):
+            monkeypatch.setattr(GatekeeperClient, "me", lambda self, token, a=answer: a)
+            assert deps._is_platform_admin("t") is expected

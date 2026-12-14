@@ -56,6 +56,8 @@ def _make_tm(scientific_name: str = "Venturia inaequalis") -> MagicMock:
     obj.license         = None
     obj.validation_status = "unknown"
     obj.validation_note = None
+    obj.validation_set_by = None
+    obj.validation_set_at = None
     return obj
 
 

@@ -33,13 +33,15 @@ class CrudDisease(CRUDBase[Disease, CreateDisease, dict]):
 
         return response
 
-    def create_with_gdd_points(self, db: Session, disease_schema: CreateDisease, gdd_points: List[GDDIntervalInput]):
+    def create_with_gdd_points(self, db: Session, disease_schema: CreateDisease, gdd_points: List[GDDIntervalInput],
+                               extra: Optional[dict] = None):
         """Saves the disease and its GDD points in one transaction: either all of it is saved or nothing.
 
         On a database error the session is rolled back and the SQLAlchemyError is raised again.
         """
         obj_in_data = jsonable_encoder(disease_schema)
         obj_in_data["model_uuid"] = disease_schema.model_uuid  # a UUID, not the text jsonable_encoder makes of it
+        obj_in_data.update(extra or {})  # who set its validation, and when
         disease_db_obj = Disease(**obj_in_data)
         disease_db_obj.gdd_points = [GDDInterval(**jsonable_encoder(x)) for x in gdd_points]
         db.add(disease_db_obj)

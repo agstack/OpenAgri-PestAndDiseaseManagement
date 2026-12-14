@@ -2,7 +2,10 @@
 is installed (with GateKeeper, without it, or offline).
 """
 
+import datetime
 from typing import Annotated, Generator, Optional
+
+import jwt
 
 from fastapi import Depends, Form, HTTPException
 from fastapi.security import OAuth2PasswordBearer
@@ -168,6 +171,14 @@ def provenance_form(
     from pydantic import ValidationError
     from schemas.provenance import ProvenanceIn
 
+    from schemas.provenance import VERIFIED
+
+    if validation_status in VERIFIED:
+        raise HTTPException(
+            status_code=422,
+            detail="The models of an imported file can be marked at most 'literature'; a platform admin can mark a "
+                   "model as reviewed by an expert or checked in the field afterwards, one by one.",
+        )
     given = {"author": author, "citation": citation, "version": version, "license": license,
              "validation_note": validation_note}
     if validation_status is not None:
@@ -181,3 +192,53 @@ def provenance_form(
                     for err in e.errors()],
         ) from e
     return checked.model_dump(exclude={"model_uuid"})
+
+
+def _username(token: str) -> str:
+    """Who is signed in, from the access token's claims (already checked by GateKeeper or this service)."""
+    if settings.DISABLE_AUTH or token == "disabled":
+        return "(sign-in turned off)"
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except jwt.PyJWTError:
+        return "(unknown)"
+    who = claims.get("username") or claims.get("email") or claims.get("user_id") or claims.get("sub")
+    return str(who or "(unknown)")
+
+
+def _is_platform_admin(token: str) -> bool:
+    """Whether the signed-in account is a platform admin: GateKeeper says so (api/me/). Without GateKeeper, the
+    accounts of this service are its operators' own, and without sign-in there is no one to tell apart."""
+    if settings.DISABLE_AUTH or token == "disabled" or not settings.USING_GATEKEEPER:
+        return True
+    from utils.gatekeeper_client import GatekeeperClient
+    account = GatekeeperClient(str(settings.GATEKEEPER_BASE_URL)).me(token)
+    return bool(account and account.get("is_platform_admin"))
+
+
+def validation_change(token: str, status, note, stored=None, fields_set=None) -> dict:
+    """Checks a model's validation status as it is added or changed, and says who set it and when.
+
+    stored is the model before a change (None when it is added); fields_set, the fields a change sends. "Reviewed by an
+    expert" and "checked in the field" need a note (422) and a platform admin (403). Returns validation_set_by and
+    validation_set_at when the status or note is set or changed, else {}.
+    """
+    from schemas.provenance import VERIFIED, VERIFIED_NOTE_MESSAGE
+
+    sent = fields_set if fields_set is not None else {"validation_status", "validation_note"}
+    before_status = getattr(stored, "validation_status", "unknown")
+    before_note = getattr(stored, "validation_note", None)
+    new_status = status if "validation_status" in sent and status is not None else before_status
+    new_note = note if "validation_note" in sent else before_note
+    if (new_status, new_note) == (before_status, before_note):
+        return {}
+    if new_status in VERIFIED:
+        if not new_note:
+            raise HTTPException(status_code=422, detail=VERIFIED_NOTE_MESSAGE)
+        if not _is_platform_admin(token):
+            raise HTTPException(
+                status_code=403,
+                detail="Only platform admins can mark a model as reviewed by an expert or checked in the field.",
+            )
+    return {"validation_set_by": _username(token)[:150],
+            "validation_set_at": datetime.datetime.now(datetime.timezone.utc)}

@@ -20,12 +20,12 @@ class CrudPestModel(CRUDBase[PestModel, CreatePestModel, UpdatePestModel]):
             joinedload(PestModel.rules).joinedload(Rule.conditions).joinedload(Condition.operator),
         ).filter(PestModel.id == id).first()
 
-    def create(self, db: Session, obj_in: CreatePestModel) -> Optional[PestModel]:
+    def create(self, db: Session, obj_in: CreatePestModel, extra: Optional[dict] = None) -> Optional[PestModel]:
 
         """Saves a pest model and its cultivations; None (and nothing left saved) when the database refuses either."""
         pest_model_db = PestModel(name=obj_in.name, description=obj_in.description,
                                   geo_areas_of_application=obj_in.geo_areas_of_application,
-                                  **obj_in.model_dump(include=set(PROVENANCE_FIELDS)))
+                                  **obj_in.model_dump(include=set(PROVENANCE_FIELDS)), **(extra or {}))
 
         # Attempt to create a pest model entity
         db.add(pest_model_db)

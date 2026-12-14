@@ -26,11 +26,12 @@ class CRUDThreatModel(CRUDBase[ThreatModel, ThreatModelCreate, ThreatModelUpdate
     # SQLAlchemyError again, so the endpoint can answer with an HTTP error instead of a 500
     # from returning None.
 
-    def create(self, db: Session, obj_in: ThreatModelCreate) -> ThreatModel:
-        """Saves a new risk model."""
+    def create(self, db: Session, obj_in: ThreatModelCreate, extra: Optional[dict] = None) -> ThreatModel:
+        """Saves a new risk model; extra adds fields the request doesn't send (who set its validation, and when)."""
         # crop_id stays a UUID (jsonable_encoder made it text, which only Postgres accepted);
         # definition becomes a plain dict for JSONB.
         data = obj_in.model_dump()
+        data.update(extra or {})
         db_obj = self.model(**data)
         db.add(db_obj)
         try:

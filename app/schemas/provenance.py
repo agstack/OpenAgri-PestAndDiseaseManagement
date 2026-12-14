@@ -1,10 +1,11 @@
 """Where a model comes from and how far it has been checked, as the API takes and gives it (all kinds of model)."""
 
+import datetime
 import uuid
 from enum import Enum
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 
 class ValidationStatus(str, Enum):
@@ -29,6 +30,11 @@ def _blank_as_none(value):
     return value
 
 
+VERIFIED = (ValidationStatus.expert_reviewed.value, ValidationStatus.field_validated.value)
+VERIFIED_NOTE_MESSAGE = ("validation_note is required for expert_reviewed and field_validated: say who reviewed the "
+                         "model, or where and when it was checked in the field.")
+
+
 class ProvenanceIn(BaseModel):
     """Who made a new model and where its values come from (both required), with its version, licence and checks."""
     model_config = ConfigDict(use_enum_values=True)
@@ -45,6 +51,13 @@ class ProvenanceIn(BaseModel):
     )
 
     _blank_as_none = field_validator("version", "license", "validation_note", mode="before")(_blank_as_none)
+
+    @model_validator(mode="after")
+    def verified_needs_a_note(self):
+        """Reviewed by an expert or checked in the field: the note must say by whom, or where and when."""
+        if self.validation_status in VERIFIED and not self.validation_note:
+            raise ValueError(VERIFIED_NOTE_MESSAGE)
+        return self
 
 
 class ProvenanceUpdate(BaseModel):
@@ -78,6 +91,8 @@ class ProvenanceOut(BaseModel):
     license: Optional[str] = None
     validation_status: str = ValidationStatus.unknown.value
     validation_note: Optional[str] = None
+    validation_set_by: Optional[str] = None
+    validation_set_at: Optional[datetime.datetime] = None
 
 
 PROVENANCE_FIELDS = tuple(ProvenanceOut.model_fields)

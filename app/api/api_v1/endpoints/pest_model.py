@@ -27,13 +27,15 @@ def get_pest_models(
 @router.post("/", response_model=PestModelDB, dependencies=[Depends(deps.get_jwt)])
 def create_pest_model(
         pm: CreatePestModel,
-        db: deps.DbSession
+        db: deps.DbSession,
+        token: deps.AccessToken,
 ):
     """
     Create a base pest model
     """
 
-    pest_model_db = crud.pest_model.create(db=db, obj_in=pm)
+    extra = deps.validation_change(token, pm.validation_status, pm.validation_note)
+    pest_model_db = crud.pest_model.create(db=db, obj_in=pm, extra=extra)
     if not pest_model_db:
         raise deps.database_error("save the pest model")
     return pest_model_db
@@ -42,7 +44,8 @@ def create_pest_model(
 def upload_pest_model(
         excel_file: Annotated[UploadFile, File()],
         provenance: Annotated[dict, Depends(deps.provenance_form)],
-        db: deps.DbSession
+        db: deps.DbSession,
+        token: deps.AccessToken,
 ) -> Message:
     """
     Upload pest models via a definition file (excel). Who made them and where their values come from are form fields
@@ -64,7 +67,10 @@ def upload_pest_model(
             **provenance,
         )
 
-        pest_model_db = crud.pest_model.create(db=db, obj_in=pest_schema)
+        pest_model_db = crud.pest_model.create(
+            db=db, obj_in=pest_schema,
+            extra=deps.validation_change(token, provenance.get("validation_status"), provenance.get("validation_note")),
+        )
 
         for row in loced.itertuples(index=False):
 

@@ -177,13 +177,18 @@ def list_threat_models(
 def create_threat_model(
     tm_in: ThreatModelCreate,
     db: deps.DbSession,
+    token: deps.AccessToken,
 ):
-    """Adds a risk model to an existing crop (404 when the crop doesn't exist)."""
+    """Adds a risk model to an existing crop (404 when the crop doesn't exist).
+
+    Reviewed by an expert or checked in the field: only a platform admin, with a note (see deps.validation_change).
+    """
     crop = crud.crop.get(db=db, id=tm_in.crop_id)
     if not crop:
         raise HTTPException(status_code=404, detail="Crop not found")
+    extra = deps.validation_change(token, tm_in.validation_status, tm_in.validation_note)
     try:
-        return crud.threat_model.create(db=db, obj_in=tm_in)
+        return crud.threat_model.create(db=db, obj_in=tm_in, extra=extra)
     except SQLAlchemyError as e:
         raise _save_failed(e) from e
 
@@ -193,6 +198,7 @@ def update_threat_model(
     tm_id: UUID,
     tm_in: ThreatModelUpdate,
     db: deps.DbSession,
+    token: deps.AccessToken,
 ):
     """Changes the fields sent; a definition sent replaces the stored one.
 
@@ -213,8 +219,10 @@ def update_threat_model(
         )
     if tm_in.crop_id is not None and tm_in.crop_id != obj.crop_id and not crud.crop.get(db=db, id=tm_in.crop_id):
         raise HTTPException(status_code=404, detail="Crop not found")
+    extra = deps.validation_change(token, tm_in.validation_status, tm_in.validation_note, stored=obj,
+                                   fields_set=tm_in.model_fields_set)
     try:
-        return crud.threat_model.update(db=db, db_obj=obj, obj_in=tm_in)
+        return crud.threat_model.update(db=db, db_obj=obj, obj_in={**tm_in.model_dump(exclude_unset=True), **extra})
     except SQLAlchemyError as e:
         raise _save_failed(e) from e
 
@@ -371,7 +379,8 @@ def _refuse_if_problems(errors: list) -> None:
         )
 
 
-def _add_threat_models(db: Session, cp_rules: dict, provenance: Optional[dict] = None) -> tuple[int, int]:
+def _add_threat_models(db: Session, cp_rules: dict, provenance: Optional[dict] = None,
+                       extra: Optional[dict] = None) -> tuple[int, int]:
     """Adds a crop for every new crop name and a threat model for every new (crop, pest), all in the session;
     returns (crops added, threat models added). Nothing is committed here."""
     created_crops = 0
@@ -407,6 +416,7 @@ def _add_threat_models(db: Session, cp_rules: dict, provenance: Optional[dict] =
         )
         db.add(ThreatModel(
             **tm_in.model_dump(exclude={"definition"}),
+            **(extra or {}),
             definition=definition.model_dump(mode="json"),
         ))
         existing_models.add((crop_obj.id, name))
@@ -419,6 +429,7 @@ def import_from_excel(
     file: Annotated[UploadFile, File()],
     provenance: Annotated[dict, Depends(deps.provenance_form)],
     db: deps.DbSession,
+    token: deps.AccessToken,
 ):
     """Bulk import fuzzy rules from db_crops_PDM.xlsx format.
 
@@ -438,7 +449,8 @@ def import_from_excel(
     _refuse_if_problems(errors)
 
     try:
-        created_crops, created_tms = _add_threat_models(db, cp_rules, provenance)
+        extra = deps.validation_change(token, provenance.get("validation_status"), provenance.get("validation_note"))
+        created_crops, created_tms = _add_threat_models(db, cp_rules, provenance, extra)
         db.commit()
     except SQLAlchemyError as e:
         db.rollback()

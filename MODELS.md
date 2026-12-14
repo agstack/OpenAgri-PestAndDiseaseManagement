@@ -27,6 +27,12 @@ Validation status, from least to most evidence:
 | `expert_reviewed` | Reviewed by an agronomist or plant-protection expert. |
 | `field_validated` | Compared with field observations; the note says where and when. |
 
+Who may set which: anyone who may add or edit models can choose `unknown` or `literature`. `expert_reviewed` and
+`field_validated` need a note (who reviewed the model, or where and when it was checked) and a platform admin of the
+GateKeeper (403 otherwise); an Excel import goes no higher than `literature`. Whenever the status or its note is set or
+changed, the service records who did it and when (`validation_set_by`, `validation_set_at`, from the signed-in account;
+they can't be sent in a request). Without GateKeeper, the service's own accounts count as its operators.
+
 Risk results name the model that gave them: the fuzzy risk answers carry `model_uuid` and `model_version` per row (in
 JSON-LD, the model node is `urn:openagri:pdm:model:<model_uuid>`), and degree-day answers carry the pest's fields.
 

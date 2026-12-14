@@ -160,9 +160,11 @@ class TestShowingAndEditing:
         r = c.patch(f"/{model_id}/", json=change)
         assert r.status_code == 409 and "Agrobit" in r.json()["detail"]
 
-    def test_its_source_and_validation_can(self, client):
+    def test_its_source_and_validation_can(self, client, monkeypatch):
+        monkeypatch.setattr(deps, "_is_platform_admin", lambda token: True)
         c, model_id = client
-        r = c.patch(f"/{model_id}/", json={"validation_status": "expert_reviewed", "label": "Olive fly (3.0)"})
+        r = c.patch(f"/{model_id}/", json={"validation_status": "expert_reviewed", "label": "Olive fly (3.0)",
+                                           "validation_note": "Reviewed by an agronomist, 2027."})
         assert r.status_code == 200, r.text
         assert r.json()["validation_status"] == "expert_reviewed" and r.json()["definition"]["fuzzy_rules"]
 

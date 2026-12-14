@@ -83,6 +83,16 @@ class GatekeeperClient:
             raise HTTPException(status_code=400, detail="Error, gatekeeper returned a 500")
         return True
 
+    def me(self, access_token: str) -> Optional[dict]:
+        """The signed-in account as GateKeeper describes it (api/me/: username, is_platform_admin, ...), or None."""
+        response = self._get("/api/me/", access_token=access_token)
+        if response.status_code != 200:
+            return None
+        try:
+            return (response.json() or {}).get("user")
+        except ValueError:
+            return None
+
     def register_user(self, username: str, email: str, password: str) -> None:
         """Registers a new account at GateKeeper; 400 when GateKeeper refuses."""
         response = self._post("/api/register/", {"username": username, "email": email, "password": password})

@@ -43,7 +43,8 @@ def get_all_diseases(
 @router.post("/", response_model=DiseaseDB, dependencies=[Depends(deps.get_jwt)])
 def create_disease(
         input_obj: InputDisease,
-        db: deps.DbSession
+        db: deps.DbSession,
+        token: deps.AccessToken,
 ) -> DiseaseDB:
     """Create a new disease with its GDD points, all in one transaction.
 
@@ -52,6 +53,7 @@ def create_disease(
     start (checked by the schema).
     """
 
+    extra = deps.validation_change(token, input_obj.validation_status, input_obj.validation_note)
     try:
         disease_db = crud.disease.create_with_gdd_points(
             db=db,
@@ -62,7 +64,8 @@ def create_disease(
                 description=input_obj.description,
                 **input_obj.model_dump(include=set(PROVENANCE_FIELDS)),
             ),
-            gdd_points=input_obj.gdd_points
+            gdd_points=input_obj.gdd_points,
+            extra=extra,
         )
     except SQLAlchemyError as e:
         raise _save_failed(e) from e
@@ -117,7 +120,8 @@ def remove_disease(
 def patch_disease(
         disease_id: UUID4,
         disease_model: UpdateDiseaseModel,
-        db: deps.DbSession
+        db: deps.DbSession,
+        token: deps.AccessToken,
 ):
     """
     Patch an existing disease by passing values that should be updated
@@ -135,6 +139,9 @@ def patch_disease(
         )
 
     disease_unpacked = disease_model.model_dump(exclude_unset=True)
+    disease_unpacked.update(deps.validation_change(token, disease_model.validation_status,
+                                                   disease_model.validation_note, stored=disease_db,
+                                                   fields_set=disease_model.model_fields_set))
 
     new_eppo_code = disease_unpacked.get("eppo_code")
     if new_eppo_code is not None and new_eppo_code != (disease_db.eppo_code or "").strip():
