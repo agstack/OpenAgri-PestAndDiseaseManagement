@@ -51,13 +51,15 @@ _RISK_SCORE_MAP = {
     "low":       10,
 }
 
-# Genera whose behaviour is better modelled with 7-day moving averages
+# Genera whose behaviour is better modelled with 7-day moving averages: the fungi and bacteria, found by their genus in
+# the scientific name. A model of a fungus or bacterium of another genus needs its genus here, or it is scored like an
+# insect (Cercospora was missing until 14 December 2026).
 _PATHOGEN_KEYWORDS = {
     "Venturia", "Plasmopora", "Plasmopara", "Uncinula", "Erysiphe",
     "Botrytis", "Monilia", "Monilinia", "Taphrina", "Erwinia",
     "Guignardia", "Phomopsis", "Colletotrichum", "Pseudomonas",
     "Pseudocercospora", "Alternaria", "Hemileia", "Phytophthora",
-    "Moniliophthora",
+    "Moniliophthora", "Cercospora",
 }
 
 

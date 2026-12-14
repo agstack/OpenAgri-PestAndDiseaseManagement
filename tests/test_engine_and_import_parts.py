@@ -64,6 +64,13 @@ def test_fungi_react_to_weekly_averages_insects_to_the_day():
     assert insect == (18.0, 85.0, 9.0, 4)  # the day's temperature and humidity, 3-day rain, 60% streak
 
 
+@pytest.mark.parametrize("name", ["Cercospora beticola", "Pseudocercospora cladosporioides", "Erysiphe betae",
+                                  "Phytophthora infestans"])
+def test_the_shipped_fungi_are_scored_as_fungi(name):
+    """VLF's sugar beet leaf spot (Cercospora) was scored like an insect until its genus was listed (14 December 2026)."""
+    assert fr._effective_weather(_row(), name) == (16.0, 80.0, 9.0, 2)
+
+
 def test_only_rules_the_weather_fits_fire():
     rules = fr._definition_to_rules({"fuzzy_rules": [
         {"hum_lo": 70, "hum_hi": 100, "temp_lo": 10, "temp_hi": 24, "rain_min": 1, "risk_level": "high"},

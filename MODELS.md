@@ -183,3 +183,8 @@ Every reference was looked up in Crossref and its values read in the paper. VLF'
 | Powdery mildew | Asher & Williams 1991, Plant Pathology 40:408-416 | It is 40:100-107 (doi:10.1111/j.1365-3059.1991.tb02298.x) and forecasts the national incidence from February and March frosts; no source for 20-26 °C: `unknown`. |
 
 The model rules are unchanged; their citations and notes in the database are corrected by migration `f6a7b8c9d0e1`.
+
+Until 14 December 2026 the service's engine scored the Cercospora leaf spot model like an insect, from each day's own
+weather, because its genus was missing from the engine's list of fungi (`app/utils/fuzzy_risk.py`); since then it uses
+the 7-day averages, as the other fungi do. On the weather of 2025 and 2026 at the example farms in West Flanders and
+Thessaly, 7 days moved from Moderate to Low; the model reached High on no day, before or after.
