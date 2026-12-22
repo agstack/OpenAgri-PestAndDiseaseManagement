@@ -227,7 +227,7 @@ def update_threat_model(
         raise _save_failed(e) from e
 
 
-@router.delete("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
+@router.delete("/{tm_id}/", response_model=ThreatModelDB, dependencies=[Depends(deps.require_platform_admin)])
 def delete_threat_model(
     tm_id: UUID,
     db: deps.DbSession,
@@ -424,7 +424,7 @@ def _add_threat_models(db: Session, cp_rules: dict, provenance: Optional[dict] =
     return created_crops, created_tms
 
 
-@router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
+@router.post("/import-excel/", response_model=dict, dependencies=[Depends(deps.require_platform_admin)])
 def import_from_excel(
     file: Annotated[UploadFile, File()],
     provenance: Annotated[dict, Depends(deps.provenance_form)],
@@ -525,7 +525,7 @@ def _merge_bio_params(db: Session, match: ThreatModel, bio: dict, label: str) ->
         crud.threat_model.update(db=db, db_obj=match, obj_in={"definition": new_def})
 
 
-@router.post("/import-json/", response_model=dict, dependencies=[Depends(deps.get_jwt)])
+@router.post("/import-json/", response_model=dict, dependencies=[Depends(deps.require_platform_admin)])
 def import_from_json(
     file: Annotated[UploadFile, File()],
     db: deps.DbSession,

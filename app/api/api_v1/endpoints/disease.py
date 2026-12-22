@@ -92,7 +92,7 @@ def get_by_name(
 
     return disease_db
 
-@router.delete("/{disease_id}/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
+@router.delete("/{disease_id}/", response_model=Message, dependencies=[Depends(deps.require_platform_admin)])
 def remove_disease(
         disease_id: UUID4,
         db: deps.DbSession

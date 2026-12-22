@@ -216,6 +216,17 @@ def _is_platform_admin(token: str) -> bool:
     return bool(account and account.get("is_platform_admin"))
 
 
+def require_platform_admin(token: AccessToken) -> str:
+    """The checked access token of a platform admin; 403 for anyone else.
+
+    For the routes that delete or import the shared crops, risk models and diseases: every farm on the
+    installation uses them, so an editor's account must not be able to remove them.
+    """
+    if not _is_platform_admin(token):
+        raise HTTPException(status_code=403, detail="Only platform admins can delete or import the shared risk models.")
+    return token
+
+
 def validation_change(token: str, status, note, stored=None, fields_set=None) -> dict:
     """Checks a model's validation status as it is added or changed, and says who set it and when.
 

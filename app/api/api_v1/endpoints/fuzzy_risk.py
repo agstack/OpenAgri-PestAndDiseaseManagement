@@ -174,10 +174,11 @@ def forecast_risk_fc(
     first_day = pd.Timestamp(daily_df["date"].min()).date()
     try:
         observed_df = _observed_daily_df(lat, lon, first_day, first_day - datetime.timedelta(days=1))
-    except Exception as e:  # noqa: BLE001 - logged; the forecast is still given
-        # Still give the forecast; the gate then sees only the forecast days, as it used to.
+    except Exception as e:  # Open-Meteo's client raises its own errors as well as the requests ones
+        # Without the season's weather the gate would count degree days from the first forecast day and call
+        # every threat "Out of season", a wrong answer that looks like a real one. Say what happened instead.
         logger.warning("No observed weather for the season gate at (%s, %s): %s", lat, lon, e)
-        observed_df = daily_df.iloc[0:0]
+        raise HTTPException(status_code=502, detail=f"OpenMeteo archive error: {e}") from e
     weather_df = pd.concat([observed_df, daily_df], ignore_index=True) if not observed_df.empty else daily_df
 
     results = calculate_fuzzy_risk(weather_df, threat_models, score_from=first_day)

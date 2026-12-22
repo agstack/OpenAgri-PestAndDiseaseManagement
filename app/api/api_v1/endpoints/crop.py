@@ -27,7 +27,7 @@ def create_crop(crop_in: CropCreate, db: deps.DbSession):
     return crop
 
 
-@router.delete("/{crop_id}/", response_model=CropDB, dependencies=[Depends(deps.get_jwt)])
+@router.delete("/{crop_id}/", response_model=CropDB, dependencies=[Depends(deps.require_platform_admin)])
 def delete_crop(crop_id: UUID, db: deps.DbSession):
     """Deletes a crop and its risk models; 404 when there is no such crop."""
     obj = crud.crop.get(db=db, id=crop_id)

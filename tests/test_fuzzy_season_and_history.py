@@ -280,11 +280,14 @@ class TestForecastFc:
         assert len(openmeteo.archive_calls) == 1
         assert len(openmeteo.forecast_calls) == 1
 
-    def test_forecast_still_given_when_the_archive_fails(self, client, openmeteo):
+    def test_no_forecast_without_the_seasons_weather(self, client, openmeteo):
+        # Without the archive the gate would count degree days from the first forecast day and call every
+        # threat "Out of season": a wrong answer that looks like a real one. The answer says what happened
+        # instead, as /fc/historical/ does.
         openmeteo.archive_error = RuntimeError("archive unavailable")
         r = client.post("/fc/forecast/?format=json", json=FORECAST_BODY)
-        assert r.status_code == 200, r.text
-        _assert_every_day([row["date"] for row in r.json()], TODAY, TODAY + 6 * DAY)
+        assert r.status_code == 502, r.text
+        assert "archive" in r.json()["detail"].lower()
 
 
 # ─── /fc/historical/ ─────────────────────────────────────────────────────────

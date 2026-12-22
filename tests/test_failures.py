@@ -57,6 +57,23 @@ def test_unreachable_gatekeeper_gives_503_and_a_log_line(mocker, caplog, method)
     assert "Couldn't reach GateKeeper" in caplog.text and "timed out" in caplog.text
 
 
+@pytest.mark.parametrize("status", [429, 500, 502, 503])
+def test_a_gatekeeper_that_cannot_check_a_token_is_an_error_and_never_a_yes(mocker, status):
+    # 429 and 5xx used to count as "valid": a busy GateKeeper let every token through.
+    mocker.patch("utils.gatekeeper_client.requests.post", return_value=_response(status))
+    with pytest.raises(HTTPException) as error:
+        GatekeeperClient("http://gk/").validate_token("t", "access")
+    assert error.value.status_code == 503
+    assert f"HTTP {status}" in error.value.detail
+
+
+def test_only_gatekeepers_yes_is_a_valid_token(mocker):
+    post = mocker.patch("utils.gatekeeper_client.requests.post", return_value=_response(200, {"valid": True}))
+    assert GatekeeperClient("http://gk/").validate_token("t", "access") is True
+    post.return_value = _response(400, {"error": "Invalid access token"})
+    assert GatekeeperClient("http://gk/").validate_token("t", "access") is False
+
+
 def test_token_check_with_gatekeeper_down_gives_503(mocker):
     mocker.patch.object(deps.settings, "USING_GATEKEEPER", True)
     mocker.patch.object(deps.settings, "DISABLE_AUTH", False)

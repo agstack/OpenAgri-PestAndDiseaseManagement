@@ -72,16 +72,25 @@ class GatekeeperClient:
             raise HTTPException(status_code=400, detail="Error, gatekeeper returned a 500!")
 
     def validate_token(self, token: str, token_type: str) -> bool:
-        """Whether GateKeeper accepts the token; 400 when it is missing or GateKeeper fails."""
+        """Whether GateKeeper accepts the token: True only on its 200, False on its 400 (a token it refuses).
+
+        400 when the token is missing; 503 for any other answer (GateKeeper busy or failing), never a yes: a
+        refusal to check is not a valid token.
+        """
         response = self._post("/api/validate_token/", {"token": token, "token_type": token_type})
+        if response.status_code == 200:
+            return True
         if response.status_code == 400:
             response_json = response.json()
             if "error" in response_json and response_json["error"] == "Token is required":
                 raise HTTPException(status_code=400, detail="Error, missing token")
             return False
-        if response.status_code == 500:
-            raise HTTPException(status_code=400, detail="Error, gatekeeper returned a 500")
-        return True
+        logger.warning("GateKeeper couldn't check a token: HTTP %s", response.status_code)
+        raise HTTPException(
+            status_code=503,
+            detail="GateKeeper could not check the sign-in (HTTP {}). Please try again later.".format(
+                response.status_code),
+        )
 
     def me(self, access_token: str) -> Optional[dict]:
         """The signed-in account as GateKeeper describes it (api/me/: username, is_platform_admin, ...), or None."""

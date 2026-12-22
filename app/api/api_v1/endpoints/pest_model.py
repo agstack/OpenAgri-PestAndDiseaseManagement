@@ -40,7 +40,7 @@ def create_pest_model(
         raise deps.database_error("save the pest model")
     return pest_model_db
 
-@router.post("/upload-excel/", response_model=Message, dependencies=[Depends(deps.get_jwt)])
+@router.post("/upload-excel/", response_model=Message, dependencies=[Depends(deps.require_platform_admin)])
 def upload_pest_model(
         excel_file: Annotated[UploadFile, File()],
         provenance: Annotated[dict, Depends(deps.provenance_form)],
