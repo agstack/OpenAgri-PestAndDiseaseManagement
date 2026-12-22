@@ -17,6 +17,10 @@ UpdateSchemaType = TypeVar("UpdateSchemaType", bound=BaseModel)
 logger = logging.getLogger(__name__)
 
 
+# The most rows a catalogue list (crops, risk models) returns: the calculation reads them with the same limit.
+CATALOGUE_LIMIT = 10_000
+
+
 class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
     """Create, read, update and delete for one model; a failed write is rolled back and logged."""
     def __init__(self, model: Type[ModelType]):

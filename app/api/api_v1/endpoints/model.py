@@ -54,6 +54,19 @@ def _condition_units(pest_model_db) -> list:
     return list(set(condition.unit.name for rule in pest_model_db.rules for condition in rule.conditions))
 
 
+def _hourly_fields(unit_names) -> list:
+    """The Open-Meteo variables for these units, each once; a unit that has no Open-Meteo name is left out,
+    and 400 when none is left (a server error before)."""
+    fields = list(set(openmeteo_friendly_variables[name] for name in unit_names
+                      if name in openmeteo_friendly_variables))
+    if not fields:
+        raise HTTPException(
+            status_code=400,
+            detail="Pest models have no conditions mappable to weather variables",
+        )
+    return fields
+
+
 @router.get("/{model_ids}/gdd/", dependencies=[Depends(deps.is_using_gatekeeper)])
 def calculate_gdd_fc(
         parcel_id: str,
@@ -165,9 +178,7 @@ def calculate_risk_index_fc(
 
     lat, lon = fetch_parcel_lat_lon(parcel_fc)
 
-    variables_for_weather_data_call_openmeteo = [
-        openmeteo_friendly_variables[var_name] for var_name in variables_for_weather_data_call
-    ]
+    variables_for_weather_data_call_openmeteo = _hourly_fields(variables_for_weather_data_call)
 
     # Now that we have a (lat,lon) pair, we can query the weather service for weather data
     weather_data = fetch_weather_data(
@@ -235,16 +246,7 @@ def calculate_risk_index_including_forecast(
     pest_models_db = _pest_models(db, model_ids)
     variables_for_weather_data_call = [name for pm in pest_models_db for name in _condition_units(pm)]
 
-    hourly_fields = [
-        openmeteo_friendly_variables[var_name]
-        for var_name in variables_for_weather_data_call
-    ]
-
-    if len(hourly_fields) == 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Pest models don't have any conditions that risk index can be calculated against"
-        )
+    hourly_fields = _hourly_fields(variables_for_weather_data_call)
 
     weather_data = fetch_forecast_data_for_parcel(
         latitude=parcel_db.latitude,
@@ -355,17 +357,7 @@ def risk_index_forecast_wd_offline(
     pest_models_db = _pest_models(db, model_ids)
     variables_for_weather_data_call = [name for pm in pest_models_db for name in _condition_units(pm)]
 
-    hourly_fields = list(set(
-        openmeteo_friendly_variables[name]
-        for name in variables_for_weather_data_call
-        if name in openmeteo_friendly_variables
-    ))
-
-    if not hourly_fields:
-        raise HTTPException(
-            status_code=400,
-            detail="Pest models have no conditions mappable to weather variables",
-        )
+    hourly_fields = _hourly_fields(variables_for_weather_data_call)
 
     end_date = datetime.date.today()
     start_date = end_date - datetime.timedelta(days=past_days)

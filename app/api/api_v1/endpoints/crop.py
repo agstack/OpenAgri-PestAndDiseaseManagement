@@ -14,8 +14,8 @@ router = APIRouter()
 
 @router.get("/", response_model=List[CropDB], dependencies=[Depends(deps.get_jwt)])
 def list_crops(db: deps.DbSession):
-    """All crops."""
-    return crud.crop.get_multi(db=db)
+    """All crops (the whole catalogue, as the calculation reads it)."""
+    return crud.crop.get_multi(db=db, limit=crud.CATALOGUE_LIMIT)
 
 
 @router.post("/", response_model=CropDB, dependencies=[Depends(deps.get_jwt)])

@@ -167,10 +167,10 @@ def list_threat_models(
     db: deps.DbSession,
     crop_id: Optional[UUID] = None,
 ):
-    """All risk models, or those of one crop."""
+    """All risk models (the whole catalogue, as the calculation reads it), or those of one crop."""
     if crop_id:
         return crud.threat_model.get_by_crop(db=db, crop_id=crop_id)
-    return crud.threat_model.get_multi(db=db)
+    return crud.threat_model.get_multi(db=db, limit=crud.CATALOGUE_LIMIT)
 
 
 @router.post("/", response_model=ThreatModelDB, dependencies=[Depends(deps.get_jwt)])
@@ -538,7 +538,7 @@ def import_from_json(
     """
     data = _read_pest_json(file)
     updated = 0
-    all_tms = crud.threat_model.get_multi(db=db, limit=10000)
+    all_tms = crud.threat_model.get_multi(db=db, limit=crud.CATALOGUE_LIMIT)
 
     for pest_key, params in _pests_in(data):
         bio = _bio_params(params)

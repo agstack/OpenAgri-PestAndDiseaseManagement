@@ -745,5 +745,5 @@ def _resolve_threat_models(
         if missing:
             raise HTTPException(status_code=404, detail=f"ThreatModels not found: {missing}")
     else:
-        models = crud.threat_model.get_multi(db=db, limit=10000)
+        models = crud.threat_model.get_multi(db=db, limit=crud.CATALOGUE_LIMIT)
     return [ThreatModelDB.model_validate(tm) for tm in models]

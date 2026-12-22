@@ -25,3 +25,4 @@ __all__ = [
     "crop",
     "threat_model",
 ]
+from .base import CATALOGUE_LIMIT  # noqa: E402,F401  the catalogues' row limit
