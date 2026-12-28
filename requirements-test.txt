@@ -3,5 +3,5 @@
 # Testing
 pytest==9.2.0
 pytest-mock==3.17.0
-pytest-env==1.10.0
+pytest-env==1.11.2
 httpx==0.29.0 # FastAPI's test client needs it
